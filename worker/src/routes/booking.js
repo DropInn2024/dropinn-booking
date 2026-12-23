@@ -321,7 +321,10 @@ export async function createBooking(request, env, ctx) {
      WHERE phone = ? AND status IN ('已付訂','完成') LIMIT 1`
   ).bind(body.phone).first();
   const isReturningGuest = returningRow ? 1 : 0;
-  const complimentaryNote = isReturningGuest ? '招待仙草冰' : '';
+  // 招待內容不自動帶。老客人標記照舊（報表要用），但要不要招待、招待什麼，
+  // 由你看訂單當下決定 —— 自動寫死的那句「招待仙草冰」會一直掛在訂單上，
+  // 就算當次沒招待也擦不掉。
+  const complimentaryNote = '';
 
   // 寫入 orders 表（對齊 0001_init.sql 完整 schema）
   await env.DB.prepare(`
@@ -370,18 +373,15 @@ export async function createBooking(request, env, ctx) {
     ).bind(couponToConsume).run();
   }
 
-  // ── 自動建立 cost_rows（招待費預填，其餘欄位留空待後台補）─────
+  // ── 建立一張空的 cost_rows，讓後台有東西可以編 ────────────────
+  // 所有成本一律從 0 開始，有實際支出再自己填。原本老客人會自動帶
+  // 招待費 200 ＋ 備註「招待仙草冰」，但那是「預設會發生」的假設，
+  // 不是事實 —— 沒招待的那幾單也照算，成本就虛增了。
   await env.DB.prepare(`
     INSERT OR IGNORE INTO cost_rows
       (orderID, name, checkIn, rebateAmount, complimentaryAmount, otherCost, addonCost, note)
-    VALUES (?, ?, ?, 0, ?, 0, 0, ?)
-  `).bind(
-    orderID,
-    body.name,
-    checkIn,
-    isReturningGuest ? 200 : 0,   // 老客人預設招待費 200，可後台調整
-    isReturningGuest ? '招待仙草冰' : ''
-  ).run();
+    VALUES (?, ?, ?, 0, 0, 0, 0, '')
+  `).bind(orderID, body.name, checkIn).run();
 
   // ── 發信通知（ctx.waitUntil 確保 Worker 不提早 kill）───────────
   const orderForEmail = {
