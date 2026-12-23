@@ -1221,6 +1221,11 @@
         margin: 4px 8px;
       }
 
+      /* 這顆鈕原本用行內 onmouseover/onmouseout 做 hover 變色。本站 CSP 沒有
+         unsafe-inline，那兩個處理器從來沒執行過 —— hover 一直是失效的，
+         而且每次載入都丟一筆 CSP 違規。改用 CSS。 */
+      .pill-hover:hover { background: rgba(181,171,160,0.12) !important; color: var(--ink) !important; }
+
       /* ── 設定與工具：可摺疊區塊（取代舊的 settings modal）── */
       .settings-area-title {
         font-family: 'Cormorant Garamond', serif;
@@ -1973,7 +1978,7 @@
 
             <!-- 近期可訂空檔：改為按鈕觸發 -->
             <div style="width: min(480px,100%); margin: 14px auto 0; display: flex; justify-content: center;">
-              <button id="openFreeWindowsBtn" type="button" style="display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border:1px solid rgba(181,171,160,0.35);border-radius:20px;background:transparent;font-size:11px;letter-spacing:0.15em;color:var(--muted);cursor:pointer;transition:background 0.15s,color 0.15s;" onmouseover="this.style.background='rgba(181,171,160,0.12)';this.style.color='var(--ink)'" onmouseout="this.style.background='transparent';this.style.color='var(--muted)'">
+              <button id="openFreeWindowsBtn" type="button" class="pill-hover" style="display:inline-flex;align-items:center;gap:6px;padding:6px 16px;border:1px solid rgba(181,171,160,0.35);border-radius:20px;background:transparent;font-size:11px;letter-spacing:0.15em;color:var(--muted);cursor:pointer;transition:background 0.15s,color 0.15s;">
                 <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" style="display:inline-block;vertical-align:-1px"><rect x="4" y="5.5" width="16" height="14.5" rx="2"/><path d="M4 9.5h16M8 3.5V6M16 3.5V6M9.5 14l2 2 4-4"/></svg>
                 近期可訂空檔
               </button>
@@ -3115,7 +3120,7 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261223b"></script>
+    <script src="/notforyou/home/app.js?v=20261223c"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>

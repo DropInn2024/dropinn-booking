@@ -4117,22 +4117,34 @@ function queryDetailedReport() {
         stat:    { bg: '#f7f5f1',                line: 'rgba(120,116,104,0.25)', text: '#8a857a' },
       };
       // opts.drill = 明細類型（點金額看組成的每一筆）；opts.action = 編輯（開對應輸入 modal）
+      /* 帳目的一列。兩個可點的目標，各自明確：
+           金額（虛線底）→ 看明細
+           鉛筆          → 開編輯
+         原本是整列掛 data-ledger-action，旁邊再放「明細 ↗」「編輯 ✎」兩個純文字
+         標籤。那兩個標籤不是按鈕，點下去會冒泡到整列 —— 想看明細卻開出編輯視窗。
+         現在 action 移到鉛筆本身、標籤拿掉，點哪裡發生什麼就沒有歧義。 */
       function _ledgerRow(label, val, opts) {
         opts = opts || {};
-        var interactive = opts.action || opts.drill;
-        var clickAttr = opts.action ? ' data-ledger-action="' + opts.action + '"' : '';
-        var badges = '';
-        if (opts.drill) badges += '<span class="text-[9px] tracking-wider whitespace-nowrap" style="color:#8a6a3a;">明細 ↗</span>';
-        if (opts.action) badges += '<span class="text-[9px] tracking-wider whitespace-nowrap" style="color:#b0a090;">編輯 ✎</span>';
         var valStr = opts.unit ? (val.toLocaleString() + opts.unit) : ('NT$ ' + val.toLocaleString());
         var note = opts.note ? ' <span class="text-[10px] text-stone-300">' + opts.note + '</span>' : '';
         var amountEl = '<strong class="garamond ' + (opts.sub ? 'text-sm text-stone-500' : 'text-base text-stone-700') + ' font-light"'
-          + (opts.drill ? ' data-ledger-drill="' + opts.drill + '" style="cursor:pointer;border-bottom:1px dashed rgba(138,106,58,0.45);"' : '') + '>' + valStr + '</strong>';
-        return '<div class="flex items-center justify-between gap-2 py-2 border-b border-stone-100/60 last:border-b-0' +
-          (interactive ? ' hover:bg-white/60 rounded-lg px-1 -mx-1 transition-colors' : '') + '"' + clickAttr +
-          (opts.action ? ' style="cursor:pointer;"' : '') + '>' +
+          + (opts.drill
+            ? ' data-ledger-drill="' + opts.drill + '" title="看明細"'
+              + ' style="cursor:pointer;border-bottom:1px dashed rgba(138,106,58,0.45);"'
+            : '') + '>' + valStr + '</strong>';
+        // 鉛筆：14px 線條圖示，外框撐到 30px，手機才點得到
+        var pencil = opts.action
+          ? '<button type="button" data-ledger-action="' + opts.action + '" title="編輯"'
+            + ' style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;'
+            + 'width:30px;height:30px;margin:-6px -4px -6px 0;border:0;background:none;cursor:pointer;color:#b0a090;">'
+            + '<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor"'
+            + ' stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'
+            + '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
+            + '</button>'
+          : '';
+        return '<div class="flex items-center justify-between gap-2 py-2 border-b border-stone-100/60 last:border-b-0">' +
           '<span class="text-xs ' + (opts.sub ? 'text-stone-400' : 'text-stone-500') + '">' + label + note + '</span>' +
-          '<span class="flex items-center gap-2 shrink-0">' + badges + amountEl + '</span>' +
+          '<span class="flex items-center gap-1.5 shrink-0">' + amountEl + pencil + '</span>' +
           '</div>';
       }
       function _ledgerSection(title, accent, rowsHtml, subLabel, subVal, footerHtml) {
