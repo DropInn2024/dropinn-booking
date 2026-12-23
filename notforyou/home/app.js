@@ -3187,6 +3187,25 @@ async function viewOrder(orderID) {
     });
 }
 
+/* 時間顯示成台灣時間。
+   資料庫裡同一個欄位有兩種格式並存：
+     booking.js / 後台建單  → new Date().toISOString()  例 2026-12-04T02:46:07.265Z（UTC）
+     其他更新路徑           → datetime('now','+8 hours') 例 2026-12-04 10:46:07（已是台灣時間）
+   有沒有結尾的 Z 就是分辨的依據，兩種都要吃。
+   順便把毫秒與 T 拿掉 —— 那串原始格式會撐破卡片，也沒人要讀毫秒。 */
+function fmtTime(v) {
+  if (!v) return '—';
+  var str = String(v);
+  // 已經是台灣時間（沒有時區標記）：只做修剪
+  if (!/[Zz]$|[+-]\d{2}:?\d{2}$/.test(str)) {
+    return str.replace('T', ' ').replace(/\.\d+$/, '').slice(0, 16);
+  }
+  var d = new Date(str);
+  if (isNaN(d)) return str.slice(0, 16);
+  var tw = new Date(d.getTime() + 8 * 3600000);
+  return tw.toISOString().slice(0, 16).replace('T', ' ');
+}
+
 function renderOrderDetail(order, costRow) {
   if (typeof costRow === 'undefined') costRow = null;
   const nights = Math.ceil((new Date(order.checkOut) - new Date(order.checkIn)) / 86400000);
@@ -3195,10 +3214,10 @@ function renderOrderDetail(order, costRow) {
     <div class="bg-stone-50 p-5 rounded-xl">
       <h3 class="text-xs text-stone-400 tracking-[0.2em] uppercase mb-4">基本資訊</h3>
       <div class="grid grid-cols-2 gap-4">
-        <div><label class="text-[10px] text-stone-400 tracking-wider block mb-1">訂單編號</label><p class="font-mono text-stone-600">${order.orderID}</p></div>
-        <div><label class="text-[10px] text-stone-400 tracking-wider block mb-1">建立時間</label><p class="text-stone-600">${order.timestamp || order.createdAt || '—'}</p></div>
-        <div><label class="text-[10px] text-stone-400 tracking-wider block mb-1">旅人姓名</label><p class="text-stone-700 font-medium">${order.name}</p></div>
-        <div><label class="text-[10px] text-stone-400 tracking-wider block mb-1">電話</label><p class="text-stone-600">${order.phone}</p></div>
+        <div class="min-w-0"><label class="text-[10px] text-stone-400 tracking-wider block mb-1">訂單編號</label><p class="font-mono text-stone-600" style="overflow-wrap:anywhere">${order.orderID}</p></div>
+        <div class="min-w-0"><label class="text-[10px] text-stone-400 tracking-wider block mb-1">建立時間</label><p class="text-stone-600 tabular-nums" style="overflow-wrap:anywhere">${fmtTime(order.timestamp || order.createdAt)}</p></div>
+        <div class="min-w-0"><label class="text-[10px] text-stone-400 tracking-wider block mb-1">旅人姓名</label><p class="text-stone-700 font-medium">${order.name}</p></div>
+        <div class="min-w-0"><label class="text-[10px] text-stone-400 tracking-wider block mb-1">電話</label><p class="text-stone-600">${order.phone}</p></div>
         <div class="col-span-2"><label class="text-[10px] text-stone-400 tracking-wider block mb-1">Email</label><p class="text-stone-600">${order.email || '未提供'}</p></div>
       </div>
     </div>
