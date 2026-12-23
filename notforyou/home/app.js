@@ -4702,6 +4702,7 @@ document.querySelectorAll('.settings-section-header[data-section-toggle]').forEa
 document.getElementById('exportOrdersCsvBtn').addEventListener('click', function() { exportOrdersCsv(); });
 document.getElementById('manualMarkCompletedBtn').addEventListener('click', function() { manualMarkCompleted(); });
 document.getElementById('downloadBackupBtn').addEventListener('click', function() { downloadBackup(); });
+document.getElementById('openYearExpenseBtn').addEventListener('click', function () { openFinanceYearExpense(new Date().getFullYear()); });
 document.getElementById('loadQuickCheckBtn').addEventListener('click', function() { loadQuickCheck(); });
 document.getElementById('submitRecommendationRecordBtn').addEventListener('click', function() { submitRecommendationRecord(); });
 document.getElementById('loadRecommendationRecordsBtn').addEventListener('click', function() { loadRecommendationRecords(); });
@@ -4744,7 +4745,15 @@ document.getElementById('detailedReportContent').addEventListener('click', funct
   var rmk = _getReportMonthKey();        // 完整帳目目前選的月份（全年模式為空字串）
   _returnToDetailedReport = true;        // 編輯 modal 關掉後回到完整帳目
   closeDetailedReportModal();
-  if (action === 'monthly') openMonthlyExpenseModal(rmk);
+  // 編輯目標跟著你正在看的範圍走：看全年就開年度總表，看單月就開那一個月。
+  if (action === 'monthly') {
+    var ryEl = document.getElementById('reportYear');
+    if (!rmk && typeof openFinanceYearExpense === 'function') {
+      openFinanceYearExpense(ryEl && ryEl.value);
+    } else {
+      openMonthlyExpenseModal(rmk);
+    }
+  }
   else if (action === 'hk') openHkCostModal(rmk);
   else if (action === 'addon') openAddonCostModal(rmk);
   else _returnToDetailedReport = false;  // 未知 action，不開 modal 也不回跳

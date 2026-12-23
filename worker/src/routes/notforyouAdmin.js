@@ -844,6 +844,73 @@ export async function saveMonthlyExpense(request, env) {
   return json({ success: true });
 }
 
+/* GET /api/admin/monthly-expense/year?year=YYYY
+   一次把整年 12 個月都回傳，沒填的月份給 null。
+   有了這支，整理一整年才不必開 12 次彈窗。 */
+export async function getMonthlyExpenseYear(request, env) {
+  const url = new URL(request.url);
+  const year = String(parseInt(url.searchParams.get('year'), 10) || new Date().getFullYear());
+  const { results } = await env.DB.prepare(
+    'SELECT * FROM monthly_expenses WHERE substr(yearMonth,1,4) = ? ORDER BY yearMonth'
+  ).bind(year).all();
+
+  const byYm = {};
+  for (const r of results || []) byYm[r.yearMonth] = r;
+
+  const months = [];
+  for (let m = 1; m <= 12; m++) {
+    const ym = year + '-' + String(m).padStart(2, '0');
+    // row 為 null 代表「這個月還沒填」—— 跟「填了但全是 0」是兩回事，
+    // 前端要能分辨才顯示得出「—」而不是「0」。
+    months.push({ yearMonth: ym, row: byYm[ym] || null });
+  }
+  return json({ success: true, year, months });
+}
+
+/* PUT /api/admin/monthly-expense/bulk   { months: [{ yearMonth, ...欄位 }] }
+   年度總表存檔用：一次送多個月，整批原子寫入。
+   任何一個月份格式不對就整批拒絕，不要寫一半。 */
+export async function saveMonthlyExpenseBulk(request, env) {
+  const body = await request.json().catch(() => ({}));
+  const months = Array.isArray(body.months) ? body.months : null;
+  if (!months || !months.length) return json({ success: false, error: '缺少 months' }, 400);
+  if (months.length > 24) return json({ success: false, error: '一次最多 24 個月' }, 400);
+
+  const seen = new Set();
+  for (const m of months) {
+    if (!/^\d{4}-\d{2}$/.test(m && m.yearMonth)) {
+      return json({ success: false, error: '月份格式錯誤：' + (m && m.yearMonth) }, 400);
+    }
+    if (seen.has(m.yearMonth)) {
+      return json({ success: false, error: '同一個月份重複：' + m.yearMonth }, 400);
+    }
+    seen.add(m.yearMonth);
+  }
+
+  const stmt = env.DB.prepare(`
+    INSERT INTO monthly_expenses
+      (yearMonth,laundry,water,electricity,internet,platformFee,landTax,insurance,other,carRentalRebate,mortgage,creditLoan,note)
+    VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)
+    ON CONFLICT(yearMonth) DO UPDATE SET
+      laundry=excluded.laundry, water=excluded.water, electricity=excluded.electricity,
+      internet=excluded.internet, platformFee=excluded.platformFee, landTax=excluded.landTax,
+      insurance=excluded.insurance, other=excluded.other,
+      carRentalRebate=excluded.carRentalRebate,
+      mortgage=excluded.mortgage, creditLoan=excluded.creditLoan, note=excluded.note
+  `);
+
+  await env.DB.batch(months.map((m) => stmt.bind(
+    m.yearMonth,
+    toInt(m.laundry), toInt(m.water), toInt(m.electricity),
+    toInt(m.internet), toInt(m.platformFee), toInt(m.landTax),
+    toInt(m.insurance), toInt(m.other), toInt(m.carRentalRebate),
+    toInt(m.mortgage), toInt(m.creditLoan),
+    m.note || ''
+  )));
+
+  return json({ success: true, saved: months.length });
+}
+
 /* ═══════════════════════════════════════════════════════════
    後台建立訂單  POST /api/admin/orders
    （admin 手動建立，跳過 Turnstile，直接存 D1）

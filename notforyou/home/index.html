@@ -1226,6 +1226,47 @@
          而且每次載入都丟一筆 CSP 違規。改用 CSS。 */
       .pill-hover:hover { background: rgba(181,171,160,0.12) !important; color: var(--ink) !important; }
 
+      /* ── 月支出年度總表 ─────────────────────────────────
+         12 列 × 11 欄一定放不進手機寬度，所以橫向捲動，
+         月份那一欄固定在左邊，捲到右邊也知道自己在看幾月。 */
+      .fey-wrap { overflow: auto; max-height: 62vh; border: 1px solid #eae7e2; border-radius: 10px; background: #fff; }
+      .fey-table { border-collapse: separate; border-spacing: 0; font-size: 12px; white-space: nowrap; }
+      .fey-th {
+        position: sticky; top: 0; z-index: 2; background: #faf9f7;
+        padding: 8px 10px; text-align: left; font-weight: 400;
+        font-size: 10px; letter-spacing: 0.08em; color: #a8a29e;
+        border-bottom: 1px solid #eae7e2; white-space: nowrap;
+      }
+      .fey-income { color: #3f6b4a; margin-left: 4px; font-size: 9px; }
+      .fey-fill {
+        display: block; margin-top: 3px; padding: 1px 5px; font-size: 9px;
+        color: #a8a29e; background: #fff; border: 1px solid #e7e3dd;
+        border-radius: 4px; cursor: pointer; letter-spacing: 0;
+      }
+      .fey-fill:hover { color: #6a5a45; border-color: #d6cfc4; }
+      .fey-sticky { position: sticky; left: 0; z-index: 1; background: #fff; }
+      .fey-th.fey-sticky { z-index: 3; background: #faf9f7; }
+      .fey-month { padding: 6px 12px 6px 10px; color: #57534e; border-right: 1px solid #f0ece6; }
+      .fey-td { padding: 2px 4px; border-bottom: 1px solid #f5f2ee; }
+      .fey-in {
+        width: 76px !important; padding: 4px 7px !important; text-align: right;
+        font-size: 12px !important; line-height: 1.3 !important; height: auto !important;
+        min-height: 0 !important; margin: 0 !important;
+        font-variant-numeric: tabular-nums; color: #44403c;
+        border: 1px solid transparent !important; border-radius: 5px !important;
+        background: transparent !important; box-shadow: none !important;
+      }
+      .fey-in:hover { background: #faf9f7; }
+      .fey-in:focus { outline: none; border-color: #c9bfae; background: #fff; }
+      .fey-in::placeholder { color: #d6d3d1; }
+      .fey-dirty { background: #fdfaf2; border-color: #e8dcc0; }
+      .fey-empty .fey-month { color: #c4c0ba; }
+      .fey-right { text-align: right; }
+      .fey-total { padding-right: 12px; color: #57534e; font-variant-numeric: tabular-nums; }
+      .fey-sum td { background: #faf9f7; border-top: 1px solid #eae7e2; font-weight: 500; }
+      .fey-loading { padding: 40px; text-align: center; color: #a8a29e; font-size: 12px; letter-spacing: 0.15em; }
+      @media (max-width: 640px) { .fey-in { width: 64px; } .fey-table { font-size: 11px; } }
+
       /* ── 設定與工具：可摺疊區塊（取代舊的 settings modal）── */
       .settings-area-title {
         font-family: 'Cormorant Garamond', serif;
@@ -2077,6 +2118,9 @@
                   <button id="manualMarkCompletedBtn" class="btn-outline !py-2 !px-4 !text-xs">
                     標記已完成訂單
                   </button>
+                  <button id="openYearExpenseBtn" class="btn-outline !py-2 !px-4 !text-xs">
+                    月支出・年度總表
+                  </button>
                   <button id="downloadBackupBtn" class="btn-outline !py-2 !px-4 !text-xs">
                     備份資料庫 JSON
                   </button>
@@ -2821,6 +2865,29 @@
       </div>
     </div>
 
+    <!-- 月支出・年度總表：一次攤開整年，取代開 12 次單月彈窗 -->
+    <div id="financeYearExpenseModal" class="modal">
+        <div class="bg-white rounded-2xl p-6 sm:p-8 w-full relative" style="max-width:min(96vw,1180px);box-shadow:0 20px 60px rgba(74,63,53,0.12)">
+        <div class="flex items-center justify-between mb-1">
+          <h3 class="garamond text-lg font-light text-stone-700 tracking-wider">月支出・年度總表</h3>
+          <button type="button" id="feyCloseX" class="text-stone-400 text-xl leading-none px-2" aria-label="關閉">×</button>
+        </div>
+        <p class="text-[11px] text-stone-400 mb-3 leading-relaxed">
+          空白的格子代表<strong class="text-stone-500">還沒填</strong>，填 0 代表<strong class="text-stone-500">這個月沒有這筆</strong>。
+          每月固定的項目（房貸、信貸、通訊費…）可以用欄位上的「↓ 全年」一次灌完。
+        </p>
+        <div class="flex items-center gap-3 mb-3">
+          <select id="feyYear" class="garamond text-sm !border !rounded-lg !px-3 !py-1.5 !bg-white"></select>
+          <span id="feySaveHint" class="text-[11px] text-stone-400"></span>
+        </div>
+        <div class="fey-wrap"><div id="feyGrid"><div class="fey-loading">載入中…</div></div></div>
+        <div class="flex gap-2 mt-4">
+          <button type="button" id="feySaveBtn" class="btn-primary !py-2 !px-5 !text-xs" disabled>儲存</button>
+          <button type="button" id="feyCloseBtn" class="btn-outline !py-2 !px-5 !text-xs">關閉</button>
+        </div>
+      </div>
+    </div>
+
     <!-- 詳細財務報表 Modal -->
     <div id="detailedReportModal" class="modal">
       <div
@@ -3120,9 +3187,10 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261223c"></script>
+    <script src="/notforyou/home/app.js?v=20261223d"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>
+    <script src="/notforyou/home/finance-year.js?v=20261223"></script>
   </body>
 </html>

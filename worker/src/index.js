@@ -43,6 +43,7 @@ import {
   adminHealth,
   adminFinanceStats, adminFinanceDetailed, adminFinanceBreakdown, getFinanceTarget, setFinanceTarget,
   getPricingModel, savePricingModel,
+  getMonthlyExpenseYear, saveMonthlyExpenseBulk,
   adminMiscLedgerList, adminMiscLedgerAdd, adminMiscLedgerDelete, adminAddonReport,
   adminAddonSettle, adminAddonUnsettle, adminAddonSummary, getMonthlyExpenseRecent,
   getMonthlyExpense, saveMonthlyExpense,
@@ -379,6 +380,10 @@ export default {
           return c(await getMonthlyExpense(request, env));
         if (path === '/api/admin/monthly-expense/recent' && request.method === 'GET')
           return c(await getMonthlyExpenseRecent(request, env));
+        if (path === '/api/admin/monthly-expense/year' && request.method === 'GET')
+          return c(await getMonthlyExpenseYear(request, env));
+        if (path === '/api/admin/monthly-expense/bulk' && request.method === 'PUT')
+          return c(await saveMonthlyExpenseBulk(request, env));
         if (path === '/api/admin/monthly-expense' && request.method === 'PUT')
           return c(await saveMonthlyExpense(request, env));
 
