@@ -120,6 +120,7 @@ document.addEventListener('click', function (e) {
 var _currentTab = 'overview';
 function switchTab(id) {
   _currentTab = id;
+  if (id === 'tools') _renderHandbookCmds();
   document.querySelectorAll('.admin-tab').forEach(function (t) {
     t.classList.toggle('active', t.dataset.tab === id);
   });
@@ -4616,6 +4617,54 @@ if (_bcdBackdrop) _bcdBackdrop.addEventListener('click', function() { closeBooki
 document.getElementById('filterStatus').addEventListener('change', function() { filterOrders(); });
 document.getElementById('searchInput').addEventListener('input', function() { filterOrders(); });
 // settings-section-headers: event delegation
+/* 說明 & 備忘的常用指令。寫在 JS 裡而不是 HTML，是為了讓每一條都能
+   配一顆複製鈕 —— 指令最怕手抄抄錯。按鈕用事件委派，CSP 擋行內處理器。 */
+var _HANDBOOK_CMDS = [
+  ['部署（動到 worker 會自動跑 Actions）', 'git push'],
+  ['部署前確認不會炸', 'cd worker && npx wrangler deploy --dry-run'],
+  ['完整備份到桌面', 'npm run backup'],
+  ['查正式資料庫', 'cd worker && npx wrangler d1 execute dropinn-db --remote --command "SELECT COUNT(*) FROM orders"'],
+  ['本機測試環境', 'cd worker && npx wrangler dev --port 8788 --local'],
+  ['海報重新匯出', 'cd ../網頁/fb-poster && node export.mjs'],
+];
+
+function _renderHandbookCmds() {
+  var box = document.getElementById('handbookCmds');
+  if (!box || box.dataset.ready) return;
+  box.dataset.ready = '1';
+  box.innerHTML = _HANDBOOK_CMDS.map(function (c, i) {
+    return '<div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">' +
+      '<span class="text-[11px] text-stone-400" style="flex:0 0 auto;min-width:9.5rem;">' + c[0] + '</span>' +
+      '<code class="bg-stone-50 border border-stone-200 rounded px-2 py-1 text-[11px] text-stone-700" ' +
+        'style="flex:1 1 15rem;overflow-x:auto;white-space:nowrap;">' + c[1] + '</code>' +
+      '<button type="button" data-copy-cmd="' + i + '" class="btn-outline !py-1 !px-2 !text-[11px]" style="flex:0 0 auto;">複製</button>' +
+    '</div>';
+  }).join('');
+}
+
+document.addEventListener('click', function (e) {
+  var b = e.target.closest && e.target.closest('[data-copy-cmd]');
+  if (!b) return;
+  var cmd = (_HANDBOOK_CMDS[Number(b.getAttribute('data-copy-cmd'))] || [])[1];
+  if (!cmd) return;
+  var label = b.textContent;
+  var flash = function (t) { b.textContent = t; setTimeout(function () { b.textContent = label; }, 1600); };
+  // 剪貼簿 API 在非安全情境或權限被擋時會失敗。失敗就退而求其次：
+  // 把那段指令選起來，使用者按 Ctrl/Cmd+C 就好，不要只丟一句「失敗」。
+  var fallback = function () {
+    var code = b.parentNode && b.parentNode.querySelector('code');
+    if (!code) { flash('複製失敗'); return; }
+    var r = document.createRange(); r.selectNodeContents(code);
+    var sel = window.getSelection(); sel.removeAllRanges(); sel.addRange(r);
+    flash('已選取，按 Ctrl+C');
+  };
+  if (navigator.clipboard && navigator.clipboard.writeText) {
+    navigator.clipboard.writeText(cmd).then(function () { flash('已複製'); }).catch(fallback);
+  } else {
+    fallback();
+  }
+});
+
 document.querySelectorAll('.settings-section-header[data-section-toggle]').forEach(function(el) {
   el.addEventListener('click', function() { toggleSection(el.getAttribute('data-section-toggle')); });
 });

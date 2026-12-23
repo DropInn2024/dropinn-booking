@@ -2327,6 +2327,104 @@
               </div>
 
             </div>
+
+            <!-- ── 說明 & 備忘（簡版；完整版在 docs/營運手冊.md）── -->
+            <div class="settings-section" data-section="handbook" id="section-handbook">
+              <div class="settings-section-header" data-section-toggle="handbook">
+                <span class="settings-section-title">說明 &amp; 備忘</span>
+                <span class="settings-section-arrow">▼</span>
+              </div>
+              <div id="settingsPanelHandbook" class="settings-section-body">
+
+                <p class="text-xs text-stone-500 leading-relaxed mb-5">
+                  系統跑在 <strong class="text-stone-700">Cloudflare</strong>，程式放 <strong class="text-stone-700">GitHub</strong>。
+                  訂房、排程、發信都在雲端跑——<strong class="text-stone-700">電腦關機、人在國外，網站照常運作</strong>。
+                </p>
+
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">組成</div>
+                <div class="text-xs text-stone-600 leading-relaxed bg-stone-50 rounded-xl p-4 mb-5" style="font-family:ui-monospace,SFMono-Regular,Menlo,monospace">
+                  Pages　靜態網頁　dropinn.tw<br>
+                  Worker　所有 /api/*　＋ 四組排程<br>
+                  D1　　　資料庫 dropinn-db，33 張表<br>
+                  R2　　　dropinn-backups（每週備份）、dropinn-drift-photos<br>
+                  Resend　所有信件
+                </div>
+
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">帳號與費用</div>
+                <div class="overflow-x-auto mb-2">
+                  <table class="w-full text-xs" style="min-width:420px">
+                    <thead>
+                      <tr class="text-[10px] text-stone-400 tracking-wider uppercase border-b border-stone-200">
+                        <th class="py-2 pr-3 text-left font-normal">服務</th>
+                        <th class="py-2 pr-3 text-left font-normal">用途</th>
+                        <th class="py-2 pr-3 text-right font-normal">月費</th>
+                        <th class="py-2 text-left font-normal"></th>
+                      </tr>
+                    </thead>
+                    <tbody class="text-stone-600">
+                      <tr class="border-b border-stone-100">
+                        <td class="py-2 pr-3 text-stone-700">Cloudflare</td>
+                        <td class="py-2 pr-3">網頁、API、資料庫、檔案</td>
+                        <td class="py-2 pr-3 text-right tabular-nums">0</td>
+                        <td class="py-2"><a href="https://dash.cloudflare.com" target="_blank" rel="noopener" class="text-stone-500 underline">開啟 ↗</a></td>
+                      </tr>
+                      <tr class="border-b border-stone-100">
+                        <td class="py-2 pr-3 text-stone-700">GitHub</td>
+                        <td class="py-2 pr-3">程式碼，push 就部署</td>
+                        <td class="py-2 pr-3 text-right tabular-nums">0</td>
+                        <td class="py-2"><a href="https://github.com/DropInn2024/dropinn-booking" target="_blank" rel="noopener" class="text-stone-500 underline">開啟 ↗</a></td>
+                      </tr>
+                      <tr class="border-b border-stone-100">
+                        <td class="py-2 pr-3 text-stone-700">Resend</td>
+                        <td class="py-2 pr-3">發信</td>
+                        <td class="py-2 pr-3 text-right tabular-nums">0</td>
+                        <td class="py-2"><a href="https://resend.com/overview" target="_blank" rel="noopener" class="text-stone-500 underline">開啟 ↗</a></td>
+                      </tr>
+                      <tr class="border-b border-stone-100">
+                        <td class="py-2 pr-3 text-stone-700">LINE Developers</td>
+                        <td class="py-2 pr-3">LINE 串接</td>
+                        <td class="py-2 pr-3 text-right tabular-nums">0</td>
+                        <td class="py-2"><a href="https://developers.line.biz/console/" target="_blank" rel="noopener" class="text-stone-500 underline">開啟 ↗</a></td>
+                      </tr>
+                      <tr>
+                        <td class="py-2 pr-3 text-stone-700">網域 dropinn.tw</td>
+                        <td class="py-2 pr-3">年繳，看註冊商</td>
+                        <td class="py-2 pr-3 text-right text-stone-400">年費</td>
+                        <td class="py-2"></td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+                <p class="text-[11px] text-stone-400 leading-relaxed mb-5">
+                  全部在免費額度內，而且差很遠：D1 一天用約 150 次讀取，免費額度是 500 萬。
+                  <strong class="text-stone-600">長期零成本，唯一要付的是網域續費。</strong>
+                </p>
+
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">金鑰不用抄</div>
+                <p class="text-xs text-stone-500 leading-relaxed mb-5">
+                  Resend、LINE、Turnstile、匯款帳號、管理員密碼——全部存在 Cloudflare。
+                  換電腦<strong class="text-stone-700">只要 <code class="bg-stone-100 px-1 rounded">npx wrangler login</code></strong>，
+                  不要從舊電腦複製任何金鑰檔。想看有哪些：<code class="bg-stone-100 px-1 rounded">npx wrangler secret list</code>
+                </p>
+
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">常用指令</div>
+                <div id="handbookCmds" class="space-y-2 mb-5"></div>
+
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">三個會重複踩的坑</div>
+                <ol class="text-xs text-stone-600 leading-relaxed space-y-2 mb-5" style="padding-left:1.1rem;list-style:decimal">
+                  <li><strong class="text-stone-700">行內 onclick 不會執行。</strong>本站 CSP 沒有 unsafe-inline，<code class="bg-stone-100 px-1 rounded">onclick=</code> 一律失效<strong>而且不報錯</strong>。已踩過三次。要用 addEventListener。</li>
+                  <li><strong class="text-stone-700">D1 正式 schema 才是真相。</strong>migration 曾經跟實際對不上，動資料庫前先用 <code class="bg-stone-100 px-1 rounded">--remote</code> 查實際欄位。</li>
+                  <li><strong class="text-stone-700">日期一律用 UTC 解析。</strong>寫 <code class="bg-stone-100 px-1 rounded">new Date(d + 'T00:00:00')</code> 在台灣的電腦上會差一天。</li>
+                </ol>
+
+                <div class="border-t border-stone-100 mt-5 mb-4"></div>
+                <p class="text-[11px] text-stone-400 leading-relaxed">
+                  完整版（部署流程、備份還原、換電腦、本機測試環境、排程表）在程式碼裡：
+                  <code class="bg-stone-100 px-1 rounded">docs/營運手冊.md</code>
+                </p>
+
+              </div>
+            </div>
           </div>
           </div><!-- /tab-tools -->
 
@@ -3017,7 +3115,7 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20260922"></script>
+    <script src="/notforyou/home/app.js?v=20261223"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>
