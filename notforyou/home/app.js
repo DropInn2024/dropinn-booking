@@ -4164,38 +4164,53 @@ function queryDetailedReport() {
       }
 
       // 收入：空間營收 / 行程佣金 / 其他收入（車行退佣為次要列），小計＝總收入
+      // 「其他收入」把訂單上的零星收入和不綁訂單的獨立分錄併成一列：來源不同、
+      // 性質一樣，拆兩列只是把同一件事講兩遍，要分辨來源進明細就看得到。
       var incomeRows =
         _ledgerRow('空間營收（房間・折後）', s.revenue || 0, { drill: 'revenue' }) +
         _ledgerRow('行程佣金（代訂淨額）', addonCommission, { drill: 'addon' }) +
-        _ledgerRow('其他收入', s.extraIncomeTotal || 0, { drill: 'extraIncome' }) +
-        _ledgerRow('其他收入（獨立分錄）', s.miscIncome || 0, { drill: 'misc', sub: true }) +
+        _ledgerRow('其他收入', (s.extraIncomeTotal || 0) + (s.miscIncome || 0), { drill: 'incomeOther' }) +
         ((s.cancellationFeeTotal || 0) > 0
           ? _ledgerRow('取消手續費', s.cancellationFeeTotal || 0, { drill: 'cancellationFee', sub: true })
           : '') +
         _ledgerRow('車行退佣', s.carRentalRebateTotal || 0, { drill: 'carRebate', sub: true });
-      // 支出：退佣 / 招待＋其他 / 月固定支出 / 房務費用，小計＝總支出；旅行社費用為代收代付獨立列
+      // 支出：退佣 / 招待＋其他 / 月固定支出 / 房務費用，小計＝總支出。
+      // 獨立分錄的支出併進「招待＋其他支出」，理由同收入側。
       var expenseRows =
-        _ledgerRow('退佣（給業者）', s.rebateTotal || 0, { drill: 'cost' }) +
-        _ledgerRow('招待＋其他支出', (s.complimentaryTotal || 0) + (s.otherCostTotal || 0), { drill: 'cost' }) +
+        _ledgerRow('退佣（給業者）', s.rebateTotal || 0, { drill: 'rebate' }) +
+        _ledgerRow('招待＋其他支出',
+          (s.complimentaryTotal || 0) + (s.otherCostTotal || 0) + (s.miscExpense || 0),
+          { drill: 'expenseOther' }) +
         _ledgerRow('月固定支出', s.monthlyExpenseTotal || 0,
           { action: 'monthly', rowClick: 'monthly', rowTitle: '編輯整年的月固定支出' }) +
         _ledgerRow('房務費用', s.housekeepingTotal || 0,
-          { drill: 'hk', rowClick: 'hk-drill', rowTitle: '看每一筆房務費' }) +
-        _ledgerRow('其他支出（獨立分錄）', s.miscExpense || 0, { drill: 'misc', sub: true });
+          { drill: 'hk', rowClick: 'hk-drill', rowTitle: '看每一筆房務費' });
+      /* 代收代付（行程）：三個數字要一起看才看得出方向 ——
+         客人付給你 → 你付給旅行社 → 差額才是你的。
+         只印「旅行社費用」一列，看起來像平白多一筆支出，佣金那列又遠在收入區，
+         兩邊對不起來。所以把整條鏈攤開，並明講佣金已經算過一次，不要再加。 */
       var expenseFooter =
         '<div class="mt-3 pt-3 border-t border-dashed" style="border-color:rgba(180,110,100,0.30);">' +
-        _ledgerRow('旅行社費用（月結）', s.addonCostTotal || 0, { action: 'addon', sub: true, note: '代收代付・已併入行程佣金，不計淨利' }) +
+        '<div class="text-[10px] tracking-[0.18em] text-stone-400 mb-1">代收代付（行程）・不計淨利</div>' +
+        _ledgerRow('客人付給你（代收）', s.addonTotal || 0, { drill: 'addon', sub: true }) +
+        _ledgerRow('你付給旅行社（月結）', s.addonCostTotal || 0,
+          { drill: 'addonCost', action: 'addon', sub: true }) +
+        '<div class="flex items-center justify-between gap-2 pt-2 mt-1 border-t border-dashed"'
+          + ' style="border-color:rgba(180,110,100,0.25);">' +
+          '<span class="text-[11px] text-stone-500">你實得（＝行程佣金）</span>' +
+          '<strong class="garamond text-base font-light" style="color:#3f6b4a;">NT$ '
+          + addonCommission.toLocaleString() + '</strong></div>' +
+        '<p class="text-[10px] text-stone-400 mt-2 leading-relaxed">這筆已經算在上方收入的「行程佣金」，不會再加一次。</p>' +
         '</div>';
       // 現金流：已收訂金（待收尾款為次要列）
       var cashRows =
         _ledgerRow('已收訂金', s.totalDeposit || 0, { drill: 'deposit' }) +
         _ledgerRow('剩餘尾款（待收）', s.totalBalance || 0, { drill: 'balance', sub: true });
-      // 其他統計：筆數／折抵／代訂代收總額（參考用，不影響淨利）
+      // 其他統計：筆數／折抵（代訂代收總額已併入上面的代收代付區塊，不再重複一次）
       var statRows =
         _ledgerRow('訂單數', s.orderCount || 0, { unit: ' 筆' }) +
         _ledgerRow('老客人訂單', s.returningCount || 0, { unit: ' 筆', sub: true }) +
-        _ledgerRow('折扣碼折抵', s.totalDiscount || 0, { sub: true }) +
-        _ledgerRow('代訂代收（總額）', s.addonTotal || 0, { sub: true, note: '含旅行社費用' });
+        _ledgerRow('折扣碼折抵', s.totalDiscount || 0, { sub: true });
 
       html += '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">';
       html += _ledgerSection('收入', _LA.income, incomeRows, '總收入', totalIncome);

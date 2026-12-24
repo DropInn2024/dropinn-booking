@@ -646,18 +646,6 @@ export async function adminFinanceBreakdown(request, env) {
       }));
       break;
     }
-    case 'misc': {              // 其他收支：獨立分錄逐筆（使用者最常需要回查的一項）
-      title = '其他收支明細';
-      const r = await env.DB.prepare(
-        `SELECT id, date, type, amount, note FROM misc_ledger WHERE ${P('date')} ORDER BY date DESC, id DESC`
-      ).bind(period).all();
-      rows = (r.results || []).map((e) => ({
-        date: e.date, label: e.note || (e.type === 'income' ? '其他收入' : '其他支出'),
-        sub: e.type === 'income' ? '收入' : '支出',
-        amount: e.type === 'income' ? toInt(e.amount) : -toInt(e.amount),
-      }));
-      break;
-    }
     case 'hk': {                // 房務費用：訂單清潔費（按退房月）＋ 月雜項
       title = '房務費用明細';
       const [costs, extras] = await Promise.all([
@@ -680,23 +668,49 @@ export async function adminFinanceBreakdown(request, env) {
       // 結算快照的說明對自己看沒意義，拿掉；對不對得上請跑 npm run check:hk
       break;
     }
-    case 'cost': {              // 訂單成本：退傭／招待／其他，逐筆並指向訂單
-      title = '訂單成本明細（退佣・招待・其他）';
+    case 'rebate': {            // 退佣（給業者）：逐筆並指向訂單
+      title = '退佣明細（給業者）';
       const r = await env.DB.prepare(
-        `SELECT c.orderID, c.rebateAmount, c.complimentaryAmount, c.otherCost, c.note, o.name, o.checkIn
+        `SELECT c.orderID, c.rebateAmount, c.note, o.name, o.checkIn
          FROM cost_rows c JOIN orders o ON o.orderID = c.orderID
-         WHERE ${P('o.checkIn')} AND o.status IN ('已付訂','完成') ORDER BY o.checkIn`
+         WHERE ${P('o.checkIn')} AND o.status IN ('已付訂','完成')
+           AND COALESCE(c.rebateAmount,0) > 0 ORDER BY o.checkIn`
       ).bind(period).all();
-      for (const c of r.results || []) {
-        const parts = [];
-        if (toInt(c.rebateAmount)) parts.push(['退佣', toInt(c.rebateAmount)]);
-        if (toInt(c.complimentaryAmount)) parts.push(['招待', toInt(c.complimentaryAmount)]);
-        if (toInt(c.otherCost)) parts.push(['其他成本', toInt(c.otherCost)]);
-        for (const [kindLabel, amt] of parts) {
-          rows.push({ date: c.checkIn, label: c.name || c.orderID,
-            sub: kindLabel + (c.note ? '・' + c.note : ''), amount: amt, orderID: c.orderID });
-        }
+      rows = (r.results || []).map((c) => ({
+        date: c.checkIn, label: c.name || c.orderID,
+        sub: '退佣' + (c.note ? '・' + c.note : ''),
+        amount: toInt(c.rebateAmount), orderID: c.orderID,
+      }));
+      break;
+    }
+    case 'expenseOther': {      // 招待＋其他支出：訂單上的招待／其他成本 ＋ 不綁訂單的獨立分錄
+      // 財報上這是一列，明細就要把兩個來源都撈齊，合計才對得上那一列的金額。
+      const [cr, ml] = await Promise.all([
+        env.DB.prepare(
+          `SELECT c.orderID, c.complimentaryAmount, c.otherCost, c.note, o.name, o.checkIn
+           FROM cost_rows c JOIN orders o ON o.orderID = c.orderID
+           WHERE ${P('o.checkIn')} AND o.status IN ('已付訂','完成') ORDER BY o.checkIn`
+        ).bind(period).all(),
+        env.DB.prepare(
+          `SELECT date, amount, note FROM misc_ledger
+           WHERE ${P('date')} AND type = 'expense' ORDER BY date`
+        ).bind(period).all(),
+      ]);
+      title = '招待＋其他支出明細';
+      for (const c of cr.results || []) {
+        if (toInt(c.complimentaryAmount)) rows.push({
+          date: c.checkIn, label: c.name || c.orderID,
+          sub: '招待' + (c.note ? '・' + c.note : ''),
+          amount: toInt(c.complimentaryAmount), orderID: c.orderID });
+        if (toInt(c.otherCost)) rows.push({
+          date: c.checkIn, label: c.name || c.orderID,
+          sub: '其他成本' + (c.note ? '・' + c.note : ''),
+          amount: toInt(c.otherCost), orderID: c.orderID });
       }
+      for (const e of ml.results || []) rows.push({
+        date: e.date, label: e.note || '其他支出', sub: '獨立分錄（不綁訂單）',
+        amount: toInt(e.amount) });
+      rows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
       break;
     }
     case 'addon': {             // 代訂代收與旅行社費用：逐筆看代收/成本/淨額
@@ -716,16 +730,49 @@ export async function adminFinanceBreakdown(request, env) {
       note = '此處金額為淨佣金（代收−成本）；代收為代收代付，不計入營收';
       break;
     }
-    case 'extraIncome': {       // 額外收入：訂單上的零星收入
-      title = '其他收入明細（訂單額外收入）';
+    case 'addonCost': {         // 旅行社費用（月結）：付出去多少、對哪張訂單、那筆賺多少
+      // 口徑跟 summary 的 addonCostTotal 對齊：addonCost 有值就算，
+      // 代收有值但成本還沒填的也列出來（標「成本未填」），不然看不出缺口。
+      title = '旅行社費用明細（付給旅行社）';
       const r = await env.DB.prepare(
-        `SELECT orderID, name, checkIn, extraIncome FROM orders
-         WHERE ${P('checkIn')} AND status IN ('已付訂','完成') AND COALESCE(extraIncome,0) > 0 ORDER BY checkIn`
+        `SELECT o.orderID, o.name, o.checkIn, o.addonAmount, c.addonCost
+         FROM orders o LEFT JOIN cost_rows c ON c.orderID = o.orderID
+         WHERE ${P('o.checkIn')} AND o.status IN ('已付訂','完成')
+           AND (COALESCE(o.addonAmount,0) > 0 OR COALESCE(c.addonCost,0) > 0)
+         ORDER BY o.checkIn`
       ).bind(period).all();
       rows = (r.results || []).map((o) => ({
+        date: o.checkIn, label: o.name || o.orderID,
+        sub: o.addonCost == null
+          ? '代收 ' + toInt(o.addonAmount).toLocaleString() + '・成本未填'
+          : '代收 ' + toInt(o.addonAmount).toLocaleString()
+            + '・佣金 ' + (toInt(o.addonAmount) - toInt(o.addonCost)).toLocaleString(),
+        amount: toInt(o.addonCost), orderID: o.orderID,
+      }));
+      note = '這是付出去的錢，不是收入。你實際賺到的是「行程佣金」＝代收 − 這裡，已列在收入區。';
+      break;
+    }
+    case 'incomeOther': {       // 其他收入：訂單上的零星收入 ＋ 不綁訂單的獨立分錄
+      const [ord, ml] = await Promise.all([
+        env.DB.prepare(
+          `SELECT orderID, name, checkIn, extraIncome FROM orders
+           WHERE ${P('checkIn')} AND status IN ('已付訂','完成')
+             AND COALESCE(extraIncome,0) > 0 ORDER BY checkIn`
+        ).bind(period).all(),
+        env.DB.prepare(
+          `SELECT date, amount, note FROM misc_ledger
+           WHERE ${P('date')} AND type = 'income' ORDER BY date`
+        ).bind(period).all(),
+      ]);
+      title = '其他收入明細';
+      rows = (ord.results || []).map((o) => ({
         date: o.checkIn, label: o.name || o.orderID, sub: '訂單額外收入',
         amount: toInt(o.extraIncome), orderID: o.orderID,
-      }));
+      })).concat((ml.results || []).map((e) => ({
+        date: e.date, label: e.note || '其他收入', sub: '獨立分錄（不綁訂單）',
+        amount: toInt(e.amount),
+      })));
+      rows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
       break;
     }
     case 'monthly': {           // 月固定支出：各月逐項展開
