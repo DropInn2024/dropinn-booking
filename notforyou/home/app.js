@@ -4181,8 +4181,7 @@ function queryDetailedReport() {
       // 性質一樣，拆兩列只是把同一件事講兩遍，要分辨來源進明細就看得到。
       var incomeRows =
         _ledgerRow('空間營收（房間・折後）', s.revenue || 0, { drill: 'revenue' }) +
-        _ledgerRow('行程佣金（代訂淨額）', addonCommission,
-          { drill: 'addon', action: 'addon' }) +
+        _ledgerRow('行程佣金（代訂淨額）', addonCommission, { drill: 'addon' }) +
         _ledgerRow('其他收入', (s.extraIncomeTotal || 0) + (s.miscIncome || 0), { drill: 'incomeOther' }) +
         ((s.cancellationFeeTotal || 0) > 0
           ? _ledgerRow('取消手續費', s.cancellationFeeTotal || 0, { drill: 'cancellationFee', sub: true })

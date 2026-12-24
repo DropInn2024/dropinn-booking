@@ -1252,20 +1252,31 @@
       .fey-fill:hover { color: #6a5a45; border-color: #d6cfc4; }
       .fey-sticky { position: sticky; left: 0; z-index: 1; background: #fff; }
       .fey-th.fey-sticky { z-index: 3; background: #faf9f7 !important; }
-      .fey-month { padding: 6px 12px 6px 10px; color: #57534e; border-right: 1px solid #f0ece6; }
-      .fey-td { padding: 2px 4px; border-bottom: 1px solid #f5f2ee; }
+      .fey-month { padding: 7px 12px 7px 10px; color: #57534e; }
+      /* 表格不畫格線：每個輸入框自己的圓角框就是結構，兩種框疊在一起很吵。
+         分隔改交給間距，所以這裡的 padding 比原本大一點。 */
+      .fey-td { padding: 3px 4px; }
       .fey-in {
         width: 76px !important; padding: 4px 7px !important; text-align: right;
         font-size: 12px !important; line-height: 1.3 !important; height: auto !important;
         min-height: 0 !important; margin: 0 !important;
         font-variant-numeric: tabular-nums; color: #44403c;
+        /* 邊框與圓角實際由前面的 .modal input:not(...) !important 決定（更具體），
+           這裡寫什麼都蓋不過去；留著只為了不讓別的 input 樣式漏進來。 */
         border: 1px solid transparent !important; border-radius: 5px !important;
         background: transparent !important; box-shadow: none !important;
       }
+      /* .fey-in 自己的 padding 壓不過前面的 .modal input:not(...)（它更具體又帶
+         !important），結果左右各被吃掉 12px，76px 的格子只剩 52px 能放字，
+         房貸的 36000 會被裁成「3600」。這條夠具體才搶得回來。 */
+      .modal input.fey-in:not([type="checkbox"]):not([type="radio"]) {
+        padding: 4px 7px !important;
+      }
       .fey-in:hover { background: #faf9f7; }
-      .fey-in:focus { outline: none; border-color: #c9bfae; background: #fff; }
+      /* 聚焦的框線靠 .modal input:not(...):focus，那條才壓得過上面那個 !important */
+      .fey-in:focus { outline: none; }
       .fey-in::placeholder { color: #d6d3d1; }
-      .fey-dirty { background: #fdfaf2; border-color: #e8dcc0; }
+      .fey-dirty { background: #fdfaf2 !important; }
       .fey-empty .fey-month { color: #c4c0ba; }
       .ledger-row[data-ledger-row]:hover { background: rgba(0,0,0,0.025); }
       .fey-right { text-align: right; }
@@ -3209,10 +3220,10 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261225a"></script>
+    <script src="/notforyou/home/app.js?v=20261225b"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>
-    <script src="/notforyou/home/finance-year.js?v=20261225a"></script>
+    <script src="/notforyou/home/finance-year.js?v=20261225b"></script>
   </body>
 </html>

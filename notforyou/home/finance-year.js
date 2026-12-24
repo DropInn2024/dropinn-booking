@@ -123,6 +123,9 @@
       var ym = el.dataset.feyYm, k = el.dataset.feyK;
       edits[ym] = edits[ym] || {};
       edits[ym][k] = el.value === '' ? 0 : Math.max(0, Math.trunc(Number(el.value) || 0));
+      // fey-dirty 本來只在整張重畫時才掛，但這裡刻意不重畫（會讓游標跳掉），
+      // 所以改過的格子一直沒有標記。直接掛在那個 input 上，才看得出哪些還沒存。
+      el.classList.add('fey-dirty');
       // 只更新小計與提示，不整張重畫 —— 重畫會讓游標跳掉
       updateTotalsOnly();
     });
