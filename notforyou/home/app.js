@@ -4022,7 +4022,6 @@ function openBreakdown(kind) {
           '<span class="text-[11px] tracking-[0.12em] text-stone-500">合計</span>' +
           '<strong class="garamond text-lg font-light text-stone-700">' + nt(r.total) + '</strong></div>';
       }
-      h += '<div class="pt-4"><button data-bd-close class="btn-outline w-full">關閉</button></div>';
       body.innerHTML = h;
     })
     .catch(function (e) {
@@ -4132,8 +4131,8 @@ function queryDetailedReport() {
             ? ' data-ledger-drill="' + opts.drill + '" title="看明細"'
               + ' style="cursor:pointer;border-bottom:1px dashed rgba(138,106,58,0.45);"'
             : '') + '>' + valStr + '</strong>';
-        // 鉛筆：14px 線條圖示，外框撐到 30px，手機才點得到
-        var pencil = opts.action
+        // 整列可點的列（月固定支出、房務費用）不掛鉛筆：點哪裡都進得去。
+        var pencil = (opts.action && !opts.rowClick)
           ? '<button type="button" data-ledger-action="' + opts.action + '" title="編輯"'
             + ' style="flex:0 0 auto;display:inline-flex;align-items:center;justify-content:center;'
             + 'width:30px;height:30px;margin:-6px -4px -6px 0;border:0;background:none;cursor:pointer;color:#b0a090;">'
@@ -4142,7 +4141,13 @@ function queryDetailedReport() {
             + '<path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>'
             + '</button>'
           : '';
-        return '<div class="flex items-center justify-between gap-2 py-2 border-b border-stone-100/60 last:border-b-0">' +
+        var rowAttrs = opts.rowClick
+          ? ' data-ledger-row="' + opts.rowClick + '" role="button" tabindex="0"'
+            + ' style="cursor:pointer;margin:0 -8px;padding-left:8px;padding-right:8px;border-radius:8px;"'
+            + ' title="' + (opts.rowTitle || '') + '"'
+          : '';
+        return '<div class="ledger-row flex items-center justify-between gap-2 py-2 border-b border-stone-100/60 last:border-b-0"'
+          + rowAttrs + '>' +
           '<span class="text-xs ' + (opts.sub ? 'text-stone-400' : 'text-stone-500') + '">' + label + note + '</span>' +
           '<span class="flex items-center gap-1.5 shrink-0">' + amountEl + pencil + '</span>' +
           '</div>';
@@ -4163,7 +4168,7 @@ function queryDetailedReport() {
         _ledgerRow('空間營收（房間・折後）', s.revenue || 0, { drill: 'revenue' }) +
         _ledgerRow('行程佣金（代訂淨額）', addonCommission, { drill: 'addon' }) +
         _ledgerRow('其他收入', s.extraIncomeTotal || 0, { drill: 'extraIncome' }) +
-        _ledgerRow('其他收支（獨立分錄）', (s.miscIncome || 0) - (s.miscExpense || 0), { drill: 'misc', sub: true, note: '收入−支出淨額' }) +
+        _ledgerRow('其他收入（獨立分錄）', s.miscIncome || 0, { drill: 'misc', sub: true }) +
         ((s.cancellationFeeTotal || 0) > 0
           ? _ledgerRow('取消手續費', s.cancellationFeeTotal || 0, { drill: 'cancellationFee', sub: true })
           : '') +
@@ -4172,8 +4177,11 @@ function queryDetailedReport() {
       var expenseRows =
         _ledgerRow('退佣（給業者）', s.rebateTotal || 0, { drill: 'cost' }) +
         _ledgerRow('招待＋其他支出', (s.complimentaryTotal || 0) + (s.otherCostTotal || 0), { drill: 'cost' }) +
-        _ledgerRow('月固定支出', s.monthlyExpenseTotal || 0, { action: 'monthly', drill: 'monthly' }) +
-        _ledgerRow('房務費用', s.housekeepingTotal || 0, { action: 'hk', drill: 'hk' });
+        _ledgerRow('月固定支出', s.monthlyExpenseTotal || 0,
+          { action: 'monthly', rowClick: 'monthly', rowTitle: '編輯整年的月固定支出' }) +
+        _ledgerRow('房務費用', s.housekeepingTotal || 0,
+          { drill: 'hk', rowClick: 'hk-drill', rowTitle: '看每一筆房務費' }) +
+        _ledgerRow('其他支出（獨立分錄）', s.miscExpense || 0, { drill: 'misc', sub: true });
       var expenseFooter =
         '<div class="mt-3 pt-3 border-t border-dashed" style="border-color:rgba(180,110,100,0.30);">' +
         _ledgerRow('旅行社費用（月結）', s.addonCostTotal || 0, { action: 'addon', sub: true, note: '代收代付・已併入行程佣金，不計淨利' }) +
@@ -4737,6 +4745,25 @@ document.getElementById('reportMonth').addEventListener('change', function() { q
 // 完整帳目 modal：卡片點擊 → 開對應 modal（委派事件）
 document.getElementById('detailedReportContent').addEventListener('click', function(e) {
   // 先攔金額上的「明細」：點數字看組成的每一筆（不關閉完整帳目，明細關掉就回到原畫面）
+  // 整列可點：月固定支出直接進年度總表，房務費用進明細。
+  var rowHit = e.target.closest('[data-ledger-row]');
+  if (rowHit) {
+    e.stopPropagation();
+    var what = rowHit.getAttribute('data-ledger-row');
+    if (what === 'hk-drill') { openBreakdown('hk'); return; }
+    if (what === 'monthly') {
+      var rmk0 = _getReportMonthKey();
+      _returnToDetailedReport = true;
+      closeDetailedReportModal();
+      var ryEl0 = document.getElementById('reportYear');
+      if (!rmk0 && typeof openFinanceYearExpense === 'function') {
+        openFinanceYearExpense(ryEl0 && ryEl0.value);
+      } else {
+        openMonthlyExpenseModal(rmk0);
+      }
+      return;
+    }
+  }
   var drill = e.target.closest('[data-ledger-drill]');
   if (drill) { e.stopPropagation(); openBreakdown(drill.getAttribute('data-ledger-drill')); return; }
   var card = e.target.closest('[data-ledger-action]');

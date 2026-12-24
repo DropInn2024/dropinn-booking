@@ -658,9 +658,9 @@ export async function adminFinanceBreakdown(request, env) {
       }));
       break;
     }
-    case 'hk': {                // 房務費用：訂單清潔費（按退房月）＋ 月雜項；已結算月標示
+    case 'hk': {                // 房務費用：訂單清潔費（按退房月）＋ 月雜項
       title = '房務費用明細';
-      const [costs, extras, settled] = await Promise.all([
+      const [costs, extras] = await Promise.all([
         env.DB.prepare(
           `SELECT c.orderID, c.amount, c.note, c.submittedBy, o.name, o.checkOut
            FROM housekeeping_costs c JOIN orders o ON o.orderID = c.orderID
@@ -668,9 +668,6 @@ export async function adminFinanceBreakdown(request, env) {
         ).bind(period).all(),
         env.DB.prepare(
           `SELECT monthKey, description, amount FROM housekeeping_extras WHERE ${P('monthKey')} ORDER BY monthKey`
-        ).bind(period).all(),
-        env.DB.prepare(
-          `SELECT monthKey, totalAmount, settledAt FROM housekeeping_settlements WHERE ${P('monthKey')}`
         ).bind(period).all(),
       ]);
       rows = (costs.results || []).map((c) => ({
@@ -680,8 +677,7 @@ export async function adminFinanceBreakdown(request, env) {
       })).concat((extras.results || []).map((e) => ({
         date: e.monthKey, label: e.description || '月雜項', sub: '月雜項', amount: toInt(e.amount),
       })));
-      const sm = settled.results || [];
-      if (sm.length) note = `已結算月份：${sm.map((s) => `${s.monthKey}（快照 NT$ ${toInt(s.totalAmount).toLocaleString()}）`).join('、')}——財報以快照金額為準`;
+      // 結算快照的說明對自己看沒意義，拿掉；對不對得上請跑 npm run check:hk
       break;
     }
     case 'cost': {              // 訂單成本：退傭／招待／其他，逐筆並指向訂單

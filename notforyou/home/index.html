@@ -318,10 +318,13 @@
       }
       .modal.active {
         display: flex;
-        align-items: center;
+        /* 不可用 center：內容比視窗高時上緣會捲不到。靠上 + 子層
+           margin:auto，有空間時照樣置中，沒空間時不裁切。 */
+        align-items: flex-start;
         justify-content: center;
         padding: 20px;
       }
+      .modal.active > * { margin: auto; }
       /* 近期空檔 modal：iOS Safari 可靠置中方案 */
       #freeWindowsModal.active {
         display: grid !important;
@@ -1232,7 +1235,10 @@
       .fey-wrap { overflow: auto; max-height: 62vh; border: 1px solid #eae7e2; border-radius: 10px; background: #fff; }
       .fey-table { border-collapse: separate; border-spacing: 0; font-size: 12px; white-space: nowrap; }
       .fey-th {
-        position: sticky; top: 0; z-index: 2; background: #faf9f7;
+        position: sticky; top: 0; z-index: 2;
+        /* 全站 thead th 有 background:transparent !important，這裡要同等級才壓得過，
+           否則固定表頭是透明的，捲動時底下的列會透出來。 */
+        background: #faf9f7 !important;
         padding: 8px 10px; text-align: left; font-weight: 400;
         font-size: 10px; letter-spacing: 0.08em; color: #a8a29e;
         border-bottom: 1px solid #eae7e2; white-space: nowrap;
@@ -1245,7 +1251,7 @@
       }
       .fey-fill:hover { color: #6a5a45; border-color: #d6cfc4; }
       .fey-sticky { position: sticky; left: 0; z-index: 1; background: #fff; }
-      .fey-th.fey-sticky { z-index: 3; background: #faf9f7; }
+      .fey-th.fey-sticky { z-index: 3; background: #faf9f7 !important; }
       .fey-month { padding: 6px 12px 6px 10px; color: #57534e; border-right: 1px solid #f0ece6; }
       .fey-td { padding: 2px 4px; border-bottom: 1px solid #f5f2ee; }
       .fey-in {
@@ -1261,11 +1267,21 @@
       .fey-in::placeholder { color: #d6d3d1; }
       .fey-dirty { background: #fdfaf2; border-color: #e8dcc0; }
       .fey-empty .fey-month { color: #c4c0ba; }
+      .ledger-row[data-ledger-row]:hover { background: rgba(0,0,0,0.025); }
       .fey-right { text-align: right; }
+      .fey-stickyR { position: sticky; right: 0; z-index: 1; background: #fff; }
+      .fey-th.fey-stickyR { z-index: 3; background: #faf9f7 !important; }
+      .fey-sum .fey-stickyR { background: #faf9f7; }
+      .fey-stickyR::before { content: ''; position: absolute; left: 0; top: 0;
+        bottom: 0; width: 1px; background: #f0ece6; }
       .fey-total { padding-right: 12px; color: #57534e; font-variant-numeric: tabular-nums; }
       .fey-sum td { background: #faf9f7; border-top: 1px solid #eae7e2; font-weight: 500; }
       .fey-loading { padding: 40px; text-align: center; color: #a8a29e; font-size: 12px; letter-spacing: 0.15em; }
-      @media (max-width: 640px) { .fey-in { width: 64px; } .fey-table { font-size: 11px; } }
+      @media (max-width: 640px) {
+        .fey-in { width: 64px; }
+        .fey-table { font-size: 11px; }
+        .fey-wrap { max-height: 54vh; }
+      }
 
       /* ── 設定與工具：可摺疊區塊（取代舊的 settings modal）── */
       .settings-area-title {
@@ -1392,6 +1408,13 @@
           position: fixed !important;
           bottom: 0 !important;
           left: 0 !important;
+          /* 這幾行缺一不可：fixed 的盒子不會跟著父層捲，沒有高度上限時
+             比畫面高的內容上緣會永遠在畫面外，手指怎麼滑都回不去。 */
+          max-height: 92vh !important;
+          max-height: 92dvh !important;
+          overflow-y: auto !important;
+          overscroll-behavior: contain;
+          -webkit-overflow-scrolling: touch;
         }
 
         /* 設定頁面下拉 */
@@ -2883,7 +2906,6 @@
         <div class="fey-wrap"><div id="feyGrid"><div class="fey-loading">載入中…</div></div></div>
         <div class="flex gap-2 mt-4">
           <button type="button" id="feySaveBtn" class="btn-primary !py-2 !px-5 !text-xs" disabled>儲存</button>
-          <button type="button" id="feyCloseBtn" class="btn-outline !py-2 !px-5 !text-xs">關閉</button>
         </div>
       </div>
     </div>
@@ -3187,10 +3209,10 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261223d"></script>
+    <script src="/notforyou/home/app.js?v=20261224a"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>
-    <script src="/notforyou/home/finance-year.js?v=20261223"></script>
+    <script src="/notforyou/home/finance-year.js?v=20261224a"></script>
   </body>
 </html>

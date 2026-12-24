@@ -72,7 +72,7 @@
           '<button type="button" class="fey-fill" data-fey-fill="' + f.k + '" title="把第一個有值的月份灌到全年">↓ 全年</button>' +
           '</th>';
       }).join('') +
-      '<th class="fey-th fey-right">小計</th></tr>';
+      '<th class="fey-th fey-right fey-stickyR">小計</th></tr>';
 
     var body = data.map(function (m) {
       var ym = m.yearMonth;
@@ -89,7 +89,7 @@
       }).join('');
       return '<tr' + (filled ? '' : ' class="fey-empty"') + '>' +
         '<td class="fey-sticky fey-month">' + mm + ' 月</td>' + cells +
-        '<td class="fey-td fey-right fey-total">' + (filled ? nt(monthTotal(ym)) : '—') + '</td></tr>';
+        '<td class="fey-td fey-right fey-total fey-stickyR">' + (filled ? nt(monthTotal(ym)) : '—') + '</td></tr>';
     }).join('');
 
     var colSums = FIELDS.map(function (f) {
@@ -102,7 +102,7 @@
     box.innerHTML =
       '<table class="fey-table"><thead>' + head + '</thead><tbody>' + body +
       '<tr class="fey-sum"><td class="fey-sticky fey-month">全年</td>' + colSums +
-      '<td class="fey-td fey-right fey-total">' + nt(grand) + '</td></tr>' +
+      '<td class="fey-td fey-right fey-total fey-stickyR">' + nt(grand) + '</td></tr>' +
       '</tbody></table>';
 
     var n = Object.keys(edits).length;
@@ -147,7 +147,6 @@
 
     $('feySaveBtn').addEventListener('click', save);
     $('feyYear').addEventListener('change', function () { load(this.value); });
-    $('feyCloseBtn').addEventListener('click', close);
     $('feyCloseX').addEventListener('click', close);
   }
 
