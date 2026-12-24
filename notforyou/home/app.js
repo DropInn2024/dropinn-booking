@@ -4004,6 +4004,19 @@ function openBreakdown(kind) {
         '<p class="text-[11px] text-stone-400 tracking-wider mt-1">' + r.period + '　共 ' + r.count + ' 筆</p></div>' +
         '<button data-bd-close class="text-stone-400 hover:text-stone-600 text-xl leading-none px-2">×</button></div>';
       if (r.note) h += '<p class="text-[10px] mb-3" style="color:#a98b5a;">' + r.note + '</p>';
+      /* 明細上方的小計排。目前只有行程代訂用得到：那一列在財報上是「佣金」一個
+         數字，但要看懂它得同時看到代收和付給旅行社多少，所以把三個數字放在
+         明細的表頭，而不是在財報上多印兩列。 */
+      if (r.stats && r.stats.length) {
+        h += '<div class="grid gap-2 mb-3" style="grid-template-columns:repeat(' + r.stats.length + ',minmax(0,1fr));">';
+        r.stats.forEach(function (st) {
+          h += '<div class="rounded-lg px-3 py-2 text-center" style="background:#f7f5f1;">' +
+            '<div class="text-[10px] text-stone-400 tracking-[0.12em] mb-1">' + st.label + '</div>' +
+            '<div class="garamond font-light" style="font-size:15px;white-space:nowrap;color:' + (st.accent || '#5b5247') + ';">'
+            + nt(st.value) + '</div></div>';
+        });
+        h += '</div>';
+      }
       if (!r.rows.length) {
         h += '<p class="text-stone-400 text-sm py-8 text-center">此期間沒有紀錄</p>';
       } else {
@@ -4168,7 +4181,8 @@ function queryDetailedReport() {
       // 性質一樣，拆兩列只是把同一件事講兩遍，要分辨來源進明細就看得到。
       var incomeRows =
         _ledgerRow('空間營收（房間・折後）', s.revenue || 0, { drill: 'revenue' }) +
-        _ledgerRow('行程佣金（代訂淨額）', addonCommission, { drill: 'addon' }) +
+        _ledgerRow('行程佣金（代訂淨額）', addonCommission,
+          { drill: 'addon', action: 'addon' }) +
         _ledgerRow('其他收入', (s.extraIncomeTotal || 0) + (s.miscIncome || 0), { drill: 'incomeOther' }) +
         ((s.cancellationFeeTotal || 0) > 0
           ? _ledgerRow('取消手續費', s.cancellationFeeTotal || 0, { drill: 'cancellationFee', sub: true })
@@ -4185,23 +4199,6 @@ function queryDetailedReport() {
           { action: 'monthly', rowClick: 'monthly', rowTitle: '編輯整年的月固定支出' }) +
         _ledgerRow('房務費用', s.housekeepingTotal || 0,
           { drill: 'hk', rowClick: 'hk-drill', rowTitle: '看每一筆房務費' });
-      /* 代收代付（行程）：三個數字要一起看才看得出方向 ——
-         客人付給你 → 你付給旅行社 → 差額才是你的。
-         只印「旅行社費用」一列，看起來像平白多一筆支出，佣金那列又遠在收入區，
-         兩邊對不起來。所以把整條鏈攤開，並明講佣金已經算過一次，不要再加。 */
-      var expenseFooter =
-        '<div class="mt-3 pt-3 border-t border-dashed" style="border-color:rgba(180,110,100,0.30);">' +
-        '<div class="text-[10px] tracking-[0.18em] text-stone-400 mb-1">代收代付（行程）・不計淨利</div>' +
-        _ledgerRow('客人付給你（代收）', s.addonTotal || 0, { drill: 'addon', sub: true }) +
-        _ledgerRow('你付給旅行社（月結）', s.addonCostTotal || 0,
-          { drill: 'addonCost', action: 'addon', sub: true }) +
-        '<div class="flex items-center justify-between gap-2 pt-2 mt-1 border-t border-dashed"'
-          + ' style="border-color:rgba(180,110,100,0.25);">' +
-          '<span class="text-[11px] text-stone-500">你實得（＝行程佣金）</span>' +
-          '<strong class="garamond text-base font-light" style="color:#3f6b4a;">NT$ '
-          + addonCommission.toLocaleString() + '</strong></div>' +
-        '<p class="text-[10px] text-stone-400 mt-2 leading-relaxed">這筆已經算在上方收入的「行程佣金」，不會再加一次。</p>' +
-        '</div>';
       // 現金流：已收訂金（待收尾款為次要列）
       var cashRows =
         _ledgerRow('已收訂金', s.totalDeposit || 0, { drill: 'deposit' }) +
@@ -4214,7 +4211,7 @@ function queryDetailedReport() {
 
       html += '<div class="grid grid-cols-1 md:grid-cols-2 gap-4">';
       html += _ledgerSection('收入', _LA.income, incomeRows, '總收入', totalIncome);
-      html += _ledgerSection('支出', _LA.expense, expenseRows, '總支出', totalExpense, expenseFooter);
+      html += _ledgerSection('支出', _LA.expense, expenseRows, '總支出', totalExpense);
       html += _ledgerSection('現金流（代收，不影響淨利）', _LA.cash, cashRows);
       html += _ledgerSection('其他統計', _LA.stat, statRows);
       html += '</div>';

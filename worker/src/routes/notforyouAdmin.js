@@ -630,7 +630,7 @@ export async function adminFinanceBreakdown(request, env) {
   const sub = useMonth ? 7 : 4;                 // 7=比到月、4=比到年
   const P = (col) => `substr(${col},1,${sub}) = ?`;
 
-  let title = '', rows = [], note = '';
+  let title = '', rows = [], note = '', stats = null;
 
   switch (kind) {
     case 'revenue': {           // 空間營收：已付訂＋完成的訂單逐筆
@@ -713,43 +713,35 @@ export async function adminFinanceBreakdown(request, env) {
       rows.sort((a, b) => String(a.date).localeCompare(String(b.date)));
       break;
     }
-    case 'addon': {             // 代訂代收與旅行社費用：逐筆看代收/成本/淨額
-      title = '行程代訂明細（代收・成本・淨額）';
+    case 'addon': {             // 行程代訂：財報上只有「佣金」一個數字，
+      // 但要看懂它得同時看到代收和付給旅行社多少 —— 所以三個數字放在這份明細的
+      // 表頭，財報那邊就維持一列。逐筆的 amount 是該筆淨佣金，合計＝財報那一列。
+      title = '行程代訂明細';
       const r = await env.DB.prepare(
         `SELECT o.orderID, o.name, o.checkIn, o.addonAmount, o.addonCollected, c.addonCost
-         FROM orders o LEFT JOIN cost_rows c ON c.orderID = o.orderID
-         WHERE ${P('o.checkIn')} AND o.status IN ('已付訂','完成') AND COALESCE(o.addonAmount,0) > 0
-         ORDER BY o.checkIn`
-      ).bind(period).all();
-      rows = (r.results || []).map((o) => ({
-        date: o.checkIn, label: o.name || o.orderID,
-        sub: `代收 ${toInt(o.addonAmount).toLocaleString()}－成本 ${toInt(o.addonCost).toLocaleString()}`
-          + (o.addonCollected ? '・已收' : '・未跟客人收'),
-        amount: toInt(o.addonAmount) - toInt(o.addonCost), orderID: o.orderID,
-      }));
-      note = '此處金額為淨佣金（代收−成本）；代收為代收代付，不計入營收';
-      break;
-    }
-    case 'addonCost': {         // 旅行社費用（月結）：付出去多少、對哪張訂單、那筆賺多少
-      // 口徑跟 summary 的 addonCostTotal 對齊：addonCost 有值就算，
-      // 代收有值但成本還沒填的也列出來（標「成本未填」），不然看不出缺口。
-      title = '旅行社費用明細（付給旅行社）';
-      const r = await env.DB.prepare(
-        `SELECT o.orderID, o.name, o.checkIn, o.addonAmount, c.addonCost
          FROM orders o LEFT JOIN cost_rows c ON c.orderID = o.orderID
          WHERE ${P('o.checkIn')} AND o.status IN ('已付訂','完成')
            AND (COALESCE(o.addonAmount,0) > 0 OR COALESCE(c.addonCost,0) > 0)
          ORDER BY o.checkIn`
       ).bind(period).all();
-      rows = (r.results || []).map((o) => ({
-        date: o.checkIn, label: o.name || o.orderID,
-        sub: o.addonCost == null
-          ? '代收 ' + toInt(o.addonAmount).toLocaleString() + '・成本未填'
-          : '代收 ' + toInt(o.addonAmount).toLocaleString()
-            + '・佣金 ' + (toInt(o.addonAmount) - toInt(o.addonCost)).toLocaleString(),
-        amount: toInt(o.addonCost), orderID: o.orderID,
-      }));
-      note = '這是付出去的錢，不是收入。你實際賺到的是「行程佣金」＝代收 − 這裡，已列在收入區。';
+      let gross = 0, paid = 0;
+      rows = (r.results || []).map((o) => {
+        const amt = toInt(o.addonAmount), cost = toInt(o.addonCost);
+        gross += amt; paid += cost;
+        return {
+          date: o.checkIn, label: o.name || o.orderID,
+          sub: '代收 ' + amt.toLocaleString()
+            + (o.addonCost == null ? '・成本未填' : '・付旅行社 ' + cost.toLocaleString())
+            + (o.addonCollected ? '・已跟客人收' : '・未跟客人收'),
+          amount: amt - cost, orderID: o.orderID,
+        };
+      });
+      stats = [
+        { label: '客人付給你', value: gross },
+        { label: '付給旅行社', value: paid },
+        { label: '你實得', value: gross - paid, accent: '#3f6b4a' },
+      ];
+      note = '代收代付：錢過你的手但不是你的，只有中間的差額才是。下面每一筆是那一單淨賺多少。';
       break;
     }
     case 'incomeOther': {       // 其他收入：訂單上的零星收入 ＋ 不綁訂單的獨立分錄
@@ -834,7 +826,7 @@ export async function adminFinanceBreakdown(request, env) {
   }
 
   const total = rows.reduce((s, r) => s + (Number(r.amount) || 0), 0);
-  return json({ success: true, kind, title, period, total, count: rows.length, rows, note });
+  return json({ success: true, kind, title, period, total, count: rows.length, rows, note, stats });
 }
 
 /* ═══════════════════════════════════════════════════════════
