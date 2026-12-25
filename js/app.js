@@ -69,14 +69,32 @@ document.querySelectorAll('.fade-up').forEach(function (el) {
 });
 
 // === 日曆與價格試算 ===
-var BOOKING_YEAR = new Date().getFullYear();
+// 開放訂房到哪一天，由後端 /api/booking/dates 的 openUntil 決定
+// （後台「開放訂房月數」，預設往後 18 個月）。
+//
+// 這裡以前是 var BOOKING_YEAR = new Date().getFullYear()，也就是「只能訂今年」。
+// 問題是到了 12 月，今年已經沒有可訂的日子，客人日曆就翻不過去 ——
+// 等於整個網站收不到任何訂單，而且畫面上看不出哪裡壞了。
+var bookingOpenUntil = '';   // 'YYYY-MM-DD'，空字串＝前端不設上限（以後端為準）
+var closedDates = [];        // 自家關房日（農曆年、家人回來、整修…）
 
-function toastCrossYearLine_() {
+function toastBeyondWindow_() {
   showToast(
-    '線上僅開放預訂' +
-      BOOKING_YEAR +
-      ' 年度。如需跨年度或其他檔期，請透過 LINE（@dropinn）與我們聯絡。'
+    bookingOpenUntil
+      ? '線上開放預訂至 ' + bookingOpenUntil + '。更遠的日期請透過 LINE（@dropinn）與我們聯絡。'
+      : '這個日期尚未開放線上預訂，請透過 LINE（@dropinn）與我們聯絡。'
   );
+}
+
+// 日期字串是否超出開放範圍。字串比較即可（YYYY-MM-DD 字典序＝日期序）。
+function beyondWindowDs_(ds) {
+  return !!bookingOpenUntil && ds > bookingOpenUntil;
+}
+
+function dateToDs_(d) {
+  return d.getFullYear() + '-' +
+    String(d.getMonth() + 1).padStart(2, '0') + '-' +
+    String(d.getDate()).padStart(2, '0');
 }
 
 var calendar = document.getElementById('calendar');
@@ -145,6 +163,10 @@ function _applyBookedData(data) {
   bookedDates    = Array.isArray(data.booked)      ? data.booked      : [];
   boundaryDates  = Array.isArray(data.boundaries)  ? data.boundaries  : [];
   noCheckInDates = Array.isArray(data.noCheckIn)   ? data.noCheckIn   : [];
+  closedDates    = Array.isArray(data.closed)       ? data.closed      : [];
+  // 舊版快取沒有 openUntil → 留空，前端不設上限，交給後端擋。
+  // 寧可讓客人點得到然後被後端婉拒，也不要因為快取舊就把日曆鎖死。
+  bookingOpenUntil = typeof data.openUntil === 'string' ? data.openUntil : '';
 }
 
 function fetchBookedDates(silent) {
@@ -204,9 +226,11 @@ document.getElementById('calNextBtn').addEventListener('click', function () {
     nextM = 0;
     nextY++;
   }
-  // 只允許預訂當年度（線上）
-  if (nextY > BOOKING_YEAR) {
-    toastCrossYearLine_();
+  // 翻到開放範圍之外就停住。比對該月 1 號：只要那個月還有任何一天在
+  // 範圍內就讓他翻過去，否則開放到 6/26 時整個 6 月都翻不到。
+  var nextFirstDs = nextY + '-' + String(nextM + 1).padStart(2, '0') + '-01';
+  if (beyondWindowDs_(nextFirstDs)) {
+    toastBeyondWindow_();
     return;
   }
   currentMonth = nextM;
@@ -262,10 +286,18 @@ function renderCalendar() {
 
     var thisDay = new Date(currentYear, currentMonth, d);
     var isPast = thisDay < todayMidnight;
-    var outsideBookingYear = thisDay.getFullYear() !== BOOKING_YEAR;
+    var beyondWindow = beyondWindowDs_(el.dataset.date);
 
-    if (isPast || outsideBookingYear) {
+    if (isPast || beyondWindow) {
       el.classList.add('is-past');
+    } else if (closedDates.indexOf(el.dataset.date) !== -1) {
+      // 自家關房：外觀同「已訂」，但點下去的說法不一樣。
+      // 「已被預訂」會讓客人以為晚了一步、下次早點訂；
+      // 「不開放」才是實話，他才知道不用再等。
+      el.classList.add('booked', 'is-closed');
+      el.addEventListener('click', function () {
+        showToast('這幾天雫旅不開放入住，不好意思。其他日期歡迎預訂 🙏');
+      });
     } else if (bookedDates.indexOf(el.dataset.date) !== -1) {
       // 訂單內部日期：完全封鎖，不可點擊
       el.classList.add('booked');
@@ -321,8 +353,13 @@ function onDayClick(e) {
   var dateStr = t.dataset.date;
   var clickedDate = parseDateStr(dateStr);
 
-  if (clickedDate.getFullYear() !== BOOKING_YEAR) {
-    toastCrossYearLine_();
+  if (beyondWindowDs_(dateStr)) {
+    toastBeyondWindow_();
+    return;
+  }
+
+  if (closedDates.indexOf(dateStr) !== -1) {
+    showToast('這幾天雫旅不開放入住，不好意思。其他日期歡迎預訂 🙏');
     return;
   }
 
@@ -354,6 +391,11 @@ function onDayClick(e) {
             String(scanDate.getMonth() + 1).padStart(2, '0') + '-' +
             String(scanDate.getDate()).padStart(2, '0');
           // 中間日含已訂日 → 衝突
+          // 退房當天（endDs）關房沒關係 —— 客人那天早上就走了，不佔用那一晚。
+          if (scanDs !== endDs && closedDates.indexOf(scanDs) !== -1) {
+            rangeConflict = true;
+            break;
+          }
           if (scanDs !== endDs && (bookedDates.indexOf(scanDs) !== -1 || boundaryDates.indexOf(scanDs) !== -1)) {
             rangeConflict = true;
             break;
@@ -825,8 +867,8 @@ function submitBooking() {
     return;
   }
 
-  if (selStart.getFullYear() !== BOOKING_YEAR || selEnd.getFullYear() !== BOOKING_YEAR) {
-    toastCrossYearLine_();
+  if (beyondWindowDs_(dateToDs_(selStart)) || beyondWindowDs_(dateToDs_(selEnd))) {
+    toastBeyondWindow_();
     return;
   }
 

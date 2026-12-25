@@ -2050,8 +2050,10 @@
     <link rel="stylesheet" href="/css/raindrop.css?v=20260527" />
   </head>
   <body>
-    <a href="https://penghutravel.com/" target="_blank" class="floating-badge" id="promoBadge">
-      <span>2026 澎湖花火節時程</span>
+    <!-- 年份與連結由 /js/site-settings.js 從後台設定填入；下面是 JS 還沒跑完時的保底文字 -->
+    <a href="https://penghutravel.com/" target="_blank" rel="noopener"
+       class="floating-badge" id="promoBadge" data-fireworks="url">
+      <span data-fireworks="badge">澎湖花火節時程</span>
     </a>
 
     <!-- 頂部導覽僅此三項：探索空間、預約、聯絡我們（+ Logo） -->
@@ -2487,6 +2489,7 @@
       </div>
     </div>
 
-    <script src="/js/app.js?v=20260919"></script>
+    <script defer src="/js/site-settings.js?v=20261226"></script>
+    <script src="/js/app.js?v=20261226"></script>
   </body>
 </html>

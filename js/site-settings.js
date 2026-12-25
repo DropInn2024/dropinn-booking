@@ -1,0 +1,114 @@
+/* ═══════════════════════════════════════════════════════════════
+   站台設定（公開）：花火節時程、開放訂房到哪天
+
+   為什麼要這支：花火節時間每年官方公布才定案，以前寫死在四個檔案裡
+   （首頁膠囊、旅遊手冊、入住手冊、漂流地圖），每年都要改程式才能更新，
+   而且一定會漏掉其中一兩處 —— 2026 年底的現在，首頁膠囊還寫著 2026。
+   改成從 /api/site/settings 讀，後台改一次四個地方同步。
+
+   CSP 注意：本站 script-src 沒有 'unsafe-inline'，行內 <script> 與 onclick
+   都會被靜默擋掉。所以這支一定要是獨立檔案，用 <script src> 載入。
+═══════════════════════════════════════════════════════════════ */
+(function () {
+  'use strict';
+
+  var CACHE_KEY = 'site_settings_v1';
+  var CACHE_TTL = 6 * 3600 * 1000;   // 6 小時。設定很少改，不值得每次開頁都打 API。
+
+  // 後備值：API 掛掉或還沒回來時顯示這個，而不是空白。
+  // 空白的「澎湖花火節」膠囊比舊日期更糟 —— 客人會以為活動取消了。
+  var FALLBACK = {
+    year: '',
+    season: '依官方公布',
+    url: 'https://penghutravel.com/',
+  };
+
+  function readCache() {
+    try {
+      var raw = sessionStorage.getItem(CACHE_KEY);
+      if (!raw) return null;
+      var o = JSON.parse(raw);
+      if (!o || Date.now() - o.t > CACHE_TTL) return null;
+      return o.d;
+    } catch (e) { return null; }
+  }
+
+  function writeCache(d) {
+    try { sessionStorage.setItem(CACHE_KEY, JSON.stringify({ t: Date.now(), d: d })); }
+    catch (e) { /* 無痕模式寫不進去，不影響功能 */ }
+  }
+
+  // 開放訂房的最後一天。設定還沒回來時用「今天 + 18 個月」當預設 ——
+  // 和後端 DEFAULTS.booking_open_months 一致。回傳 '' 會讓 <input type="date">
+  // 完全沒有上限，比抓錯 18 個月更糟。
+  function fallbackMax() {
+    var d = new Date(Date.now() + 8 * 3600 * 1000);
+    d.setUTCMonth(d.getUTCMonth() + 18);
+    return d.toISOString().slice(0, 10);
+  }
+
+  window.bookingMaxDate = function () {
+    var s = window.SITE_SETTINGS;
+    return (s && s.booking && s.booking.openUntil) || fallbackMax();
+  };
+
+  function apply(settings) {
+    window.SITE_SETTINGS = settings;
+
+    // 租車／行程／船票的日期欄位：把 max 換成實際開放到的那天。
+    // 這些欄位以前寫死「今年底」，所以就算後端開放了跨年度，
+    // 客人的日期選擇器還是選不到明年 —— 後端放行、前端選不到，最難查。
+    var maxd = (settings && settings.booking && settings.booking.openUntil) || fallbackMax();
+    var dates = document.querySelectorAll('input[type="date"][data-booking-max]');
+    for (var j = 0; j < dates.length; j++) dates[j].max = maxd;
+
+    var f = (settings && settings.fireworks) || {};
+    var year   = f.year   || FALLBACK.year;
+    var season = f.season || FALLBACK.season;
+    var url    = f.url    || FALLBACK.url;
+
+    // data-fireworks="year|season|badge" → 填文字
+    // data-fireworks="url"               → 填 href
+    var nodes = document.querySelectorAll('[data-fireworks]');
+    for (var i = 0; i < nodes.length; i++) {
+      var el = nodes[i];
+      var kind = el.getAttribute('data-fireworks');
+      if (kind === 'year')        el.textContent = year;
+      else if (kind === 'season') el.textContent = season;
+      else if (kind === 'badge')  el.textContent = (year ? year + ' ' : '') + '澎湖花火節時程';
+      else if (kind === 'url') {
+        // 只接受 http(s)。後端已擋一次，前端再擋一次 ——
+        // 這個值會變成 <a href>，javascript: 就是 XSS。
+        if (/^https?:\/\//i.test(url)) el.setAttribute('href', url);
+      }
+    }
+
+    // 讓晚載入的程式（例如 drift/app.js）知道設定到了
+    try {
+      document.dispatchEvent(new CustomEvent('site-settings', { detail: settings }));
+    } catch (e) { /* 老瀏覽器沒有 CustomEvent constructor，略過 */ }
+  }
+
+  function boot() {
+    var cached = readCache();
+    if (cached) apply(cached);
+
+    fetch('/api/site/settings')
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d || !d.success) return;
+        writeCache(d);
+        apply(d);
+      })
+      .catch(function () {
+        // 離線或 API 掛了 → 已經套過快取或後備值，不再做事
+        if (!cached) apply({ fireworks: FALLBACK });
+      });
+  }
+
+  if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', boot);
+  } else {
+    boot();
+  }
+})();

@@ -3,6 +3,15 @@ import { sendEmail } from '../lib/email.js';
 import { bookingPendingHtml, adminNewOrderHtml } from '../lib/emailTemplates.js';
 import { verifyTurnstile } from '../lib/turnstile.js';
 import { rateLimitDurable } from '../lib/rateLimit.js';
+import {
+  bankTransferInfo,
+  beyondBookingWindow,
+  closedNightsBetween,
+  futureClosures,
+  openUntilFrom,
+  readSettings,
+  todayTW,
+} from './siteSettings.js';
 
 /* ── 計價規則（後端唯一來源，前端 originalTotal 一律忽略）──────────
    包棟每晚定價：
@@ -125,11 +134,18 @@ export async function getBookedDates(env) {
     if (bookedSet.has(d)) boundarySet.delete(d);
   }
 
+  // closed = 自家關房日（農曆年、家人回來、整修…）。和 booked 分開回傳，
+  // 因為前端要給不同的提示文字：「已被預訂」和「這幾天不開放」對客人
+  // 是兩件事，混在一起會讓人以為只是運氣不好晚了一步。
+  const settings = await readSettings(env);
+
   return json({
     success: true,
     booked:     [...bookedSet].sort(),
     boundaries: [...boundarySet].sort(),
     noCheckIn:  [...noCheckInSet].sort(),   // MIN_STAY 約束日，不擋範圍掃描
+    closed:     await futureClosures(env),
+    openUntil:  openUntilFrom(todayTW(), settings.booking_open_months),
   });
 }
 
@@ -148,6 +164,28 @@ export async function checkAvailability(request, env) {
   ).bind(checkOut, checkIn).first();
   if (conflict) {
     return json({ available: false, conflict: { checkIn: conflict.checkIn, checkOut: conflict.checkOut } });
+  }
+
+  // 超出開放訂房範圍（預設往後 18 個月，後台可改）
+  if (await beyondBookingWindow(env, checkIn)) {
+    const s = await readSettings(env);
+    return json({
+      available: false,
+      beyondWindow: true,
+      openUntil: openUntilFrom(todayTW(), s.booking_open_months),
+      error: '線上開放預訂至 ' + openUntilFrom(todayTW(), s.booking_open_months) +
+             '，更遠的日期請透過 LINE（@dropinn）與我們聯絡。',
+    });
+  }
+
+  // 自家關房日
+  const closed = await closedNightsBetween(env, checkIn, checkOut);
+  if (closed.length) {
+    return json({
+      available: false,
+      closed: closed.map((c) => c.date),
+      error: '所選日期中有未開放的日子（' + closed.map((c) => c.date).join('、') + '）',
+    });
   }
 
   // agency_blocks 是同業夥伴標記自己民宿的佔房，與雫旅訂單無關，不影響可用性
@@ -250,6 +288,33 @@ export async function createBooking(request, env, ctx) {
   const extraBeds = Number(body.extraBeds) || 0;
   if (!ROOM_PRICES[rooms]) {
     return json({ success: false, error: '無效的房型選擇' }, 400);
+  }
+  // 加床只有 201、301 兩間可加，所以合法值只有 0/1/2。
+  // 以前只有 Number() 沒有範圍檢查：送 -8 會讓每晚單價變成 14800-8000=6800，
+  // 客人可以自己把價格改低而系統完全看不出來；送 99 則是灌出假的高價訂單。
+  if (!Number.isInteger(extraBeds) || extraBeds < 0 || extraBeds > 2) {
+    return json({ success: false, error: '加床數量只能是 0、1 或 2' }, 400);
+  }
+
+  // 開放訂房範圍（後台設定，預設往後 18 個月）。前端也會擋，但前端擋不住
+  // 直接打 API 的人 —— 之前「只能訂今年」就只做在前端，後端其實收得下來。
+  if (await beyondBookingWindow(env, checkIn)) {
+    const s = await readSettings(env);
+    return json({
+      success: false,
+      error: '線上開放預訂至 ' + openUntilFrom(todayTW(), s.booking_open_months) +
+             '。更遠的日期請透過 LINE（@dropinn）與我們聯絡。',
+    }, 400);
+  }
+
+  // 自家關房日。放在 booking_locks 之前，否則關房的日子會留下孤兒鎖。
+  const closedNights = await closedNightsBetween(env, checkIn, checkOut);
+  if (closedNights.length) {
+    return json({
+      success: false,
+      error: '所選日期中有未開放的日子（' + closedNights.map((c) => c.date).join('、') +
+             '），請改選其他日期或透過 LINE（@dropinn）詢問。',
+    }, 409);
   }
   const originalTotal = calcOriginalTotal(rooms, extraBeds, checkIn, checkOut);
   if (originalTotal <= 0) {
@@ -421,13 +486,14 @@ export async function createBooking(request, env, ctx) {
   }
 
   // 訂金 = 總價 30%，連同匯款資訊回給成功畫面顯示。
-  // 匯款帳號放 secret（BANK_TRANSFER_INFO），不寫死在前端 → 不會進公開 repo。
+  // 匯款帳號存 site_config（後台可改），沒設才回退到舊的 BANK_TRANSFER_INFO
+  // secret。兩邊都不寫死在前端 → 不會進公開 repo。
   return json({
     success: true,
     orderID,
     bookingId: orderID,
     depositAmount: Math.round(totalPrice * 0.3),
-    bankInfo: env.BANK_TRANSFER_INFO || '',
+    bankInfo: await bankTransferInfo(env),
   });
 }
 
@@ -523,6 +589,9 @@ export async function lookupBooking(request, env) {
     return json({ success: false, error: '查無資料，請確認姓名與電話是否正確' }, 404);
   }
 
+  // 先取一次匯款帳號，map 裡不能 await
+  const bankInfoText = await bankTransferInfo(env);
+
   const orders = matched.map((order) => ({
     orderID: order.orderID,
     status: order.status,
@@ -536,7 +605,7 @@ export async function lookupBooking(request, env) {
     remainingBalance: order.remainingBalance,
     depositDue: Math.round(Number(order.totalPrice || 0) * 0.3),
     // 洽談中才附匯款資訊（弄丟成功畫面的客人可再查到帳號）
-    bankInfo: order.status === '洽談中' ? (env.BANK_TRANSFER_INFO || '') : '',
+    bankInfo: order.status === '洽談中' ? bankInfoText : '',
   }));
 
   // order 單數欄位保留給舊版前端（只回第一筆），orders/addons 是新版

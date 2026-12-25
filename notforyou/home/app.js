@@ -74,6 +74,7 @@ function toggleSection(id) {
       loadAgencyApprovedList();
       }
     if (id === 'coupon') loadCouponList();
+    if (id === 'booking') loadBookingSettings();
   }
 }
 // ── 手機捲動鎖定（用於其他 modal）─────────────
@@ -5176,3 +5177,182 @@ document.addEventListener('click', function (e) {
     }
   });
 });
+
+/* ═══════════════════════════════════════════════════════════════
+   訂房設定與關房
+
+   匯款帳號、開放訂房範圍、花火節時程存在 site_config；關房存 closures。
+   四項以前都寫死在程式裡，改一次要發一次版 —— 匯款帳號甚至是 Cloudflare
+   secret，只能從命令列改。
+
+   CSP：本站 script-src 沒有 'unsafe-inline'，onclick 一律靜默失效。
+   所有按鈕都用 addEventListener，動態產生的用事件委派。
+═══════════════════════════════════════════════════════════════ */
+
+let _closureCache = [];
+
+function _bkMsg(id, text, ok) {
+  var el = document.getElementById(id);
+  if (!el) return;
+  el.textContent = text || '';
+  el.className = 'text-xs ' + (ok === true ? 'text-emerald-600' : ok === false ? 'text-rose-600' : 'text-stone-400');
+}
+
+async function loadBookingSettings() {
+  try {
+    var d = await _nfyFetch('GET', '/api/admin/settings');
+    if (!d || !d.success) throw new Error(d && d.error ? d.error : '讀取失敗');
+
+    document.getElementById('setBankInfo').value   = d.bankInfo || '';
+    document.getElementById('setOpenMonths').value = d.openMonths || 18;
+    document.getElementById('setFwYear').value     = (d.fireworks && d.fireworks.year)   || '';
+    document.getElementById('setFwSeason').value   = (d.fireworks && d.fireworks.season) || '';
+    document.getElementById('setFwUrl').value      = (d.fireworks && d.fireworks.url)    || '';
+
+    document.getElementById('setOpenUntil').textContent = d.openUntil ? '＝ 開放到 ' + d.openUntil : '';
+
+    // 分辨「資料庫沒設、正在吃舊的 Cloudflare secret」和「真的空白」。
+    // 兩者畫面上都是有字或沒字，看不出來，但意義差很多：前者改了這裡才會生效。
+    var hint = document.getElementById('setBankHint');
+    if (d.bankFromEnv && d.bankInfo) {
+      hint.textContent = '目前顯示的是舊的 Cloudflare secret 值。在這裡存一次之後就改由這裡管理。';
+    } else if (!d.bankInfo) {
+      hint.textContent = '⚠️ 尚未設定 —— 客人現在收到的匯款資訊是空白的。';
+      hint.className = 'text-[10px] text-rose-500 mt-1 tracking-wide';
+    } else {
+      hint.textContent = '';
+    }
+
+    await loadClosures();
+  } catch (e) {
+    _bkMsg('bookingSettingsMsg', '讀取失敗：' + e.message, false);
+  }
+}
+
+async function saveBookingSettings() {
+  _bkMsg('bookingSettingsMsg', '儲存中…');
+  try {
+    var d = await _nfyFetch('POST', '/api/admin/settings', {
+      bankInfo:   document.getElementById('setBankInfo').value,
+      openMonths: document.getElementById('setOpenMonths').value,
+      fireworks: {
+        year:   document.getElementById('setFwYear').value,
+        season: document.getElementById('setFwSeason').value,
+        url:    document.getElementById('setFwUrl').value,
+      },
+    });
+    if (!d || !d.success) throw new Error(d && d.error ? d.error : '儲存失敗');
+    document.getElementById('setOpenUntil').textContent = d.openUntil ? '＝ 開放到 ' + d.openUntil : '';
+    _bkMsg('bookingSettingsMsg', '已儲存', true);
+    document.getElementById('setBankHint').textContent = '';
+    // 客人端快取 6 小時，所以改完不會馬上看到。講清楚免得以為沒存成功。
+    setTimeout(function () {
+      _bkMsg('bookingSettingsMsg', '客人端最長 6 小時後更新（重新整理他們的頁面會立刻生效）');
+    }, 2500);
+  } catch (e) {
+    _bkMsg('bookingSettingsMsg', '儲存失敗：' + e.message, false);
+  }
+}
+
+async function loadClosures() {
+  var host = document.getElementById('closureList');
+  if (!host) return;
+  try {
+    var today = new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
+    var d = await _nfyFetch('GET', '/api/admin/closures?from=' + today);
+    if (!d || !d.success) throw new Error(d && d.error ? d.error : '讀取失敗');
+    _closureCache = d.closures || [];
+
+    if (!_closureCache.length) {
+      host.innerHTML = '<div class="text-xs text-stone-400">目前沒有關閉中的日期。</div>';
+      return;
+    }
+
+    // 連續又同原因的日子併成一段顯示。一天一列的話，關個農曆年就是七列，
+    // 看不出那是同一件事。
+    var groups = [];
+    for (var i = 0; i < _closureCache.length; i++) {
+      var c = _closureCache[i];
+      var last = groups[groups.length - 1];
+      var prevDay = last
+        ? new Date(Date.parse(last.to + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10)
+        : null;
+      if (last && last.reason === (c.reason || '') && prevDay === c.date) {
+        last.to = c.date;
+        last.days++;
+      } else {
+        groups.push({ from: c.date, to: c.date, reason: c.reason || '', days: 1 });
+      }
+    }
+
+    host.innerHTML = groups.map(function (g) {
+      var label = g.from === g.to ? g.from : g.from + ' ～ ' + g.to;
+      return '<div class="flex items-center justify-between gap-3 bg-stone-50 rounded-xl px-4 py-3">' +
+        '<div>' +
+          '<div class="font-medium text-stone-700">' + label + '</div>' +
+          '<div class="text-[10px] text-stone-400 tracking-wide">' +
+            g.days + ' 天' + (g.reason ? '・' + escapeHtml(g.reason) : '') +
+          '</div>' +
+        '</div>' +
+        '<button class="btn-outline !py-1.5 !px-3 !text-xs" data-unclose-from="' + g.from +
+          '" data-unclose-to="' + g.to + '">解除</button>' +
+      '</div>';
+    }).join('');
+  } catch (e) {
+    host.innerHTML = '<div class="text-xs text-rose-500">讀取失敗：' + escapeHtml(e.message) + '</div>';
+  }
+}
+
+async function addClosure() {
+  var from   = document.getElementById('closeFrom').value;
+  var to     = document.getElementById('closeTo').value || from;
+  var reason = document.getElementById('closeReason').value;
+
+  if (!from) { _bkMsg('closureMsg', '請先選開始日期', false); return; }
+  if (to < from) { _bkMsg('closureMsg', '結束日早於開始日', false); return; }
+
+  var days = Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1;
+  if (!confirm('確定要關閉 ' + from + ' 到 ' + to + ' 共 ' + days + ' 天嗎？\n\n這幾天客人就訂不到了。')) return;
+
+  _bkMsg('closureMsg', '處理中…');
+  try {
+    var d = await _nfyFetch('POST', '/api/admin/closures', { from: from, to: to, reason: reason });
+    if (!d || !d.success) throw new Error(d && d.error ? d.error : '失敗');
+    _bkMsg('closureMsg', '已關閉 ' + d.added + ' 天', true);
+    document.getElementById('closeReason').value = '';
+    await loadClosures();
+  } catch (e) {
+    _bkMsg('closureMsg', e.message, false);
+  }
+}
+
+async function removeClosure(from, to) {
+  if (!confirm('確定要解除 ' + from + (from === to ? '' : ' 到 ' + to) + ' 的關房嗎？\n\n解除後客人就能訂這幾天。')) return;
+  _bkMsg('closureMsg', '處理中…');
+  try {
+    var d = await _nfyFetch('DELETE', '/api/admin/closures?from=' + encodeURIComponent(from) + '&to=' + encodeURIComponent(to));
+    if (!d || !d.success) throw new Error(d && d.error ? d.error : '失敗');
+    _bkMsg('closureMsg', '已解除 ' + d.removed + ' 天', true);
+    await loadClosures();
+  } catch (e) {
+    _bkMsg('closureMsg', e.message, false);
+  }
+}
+
+// 固定按鈕
+(function () {
+  var save = document.getElementById('saveBookingSettingsBtn');
+  if (save) save.addEventListener('click', saveBookingSettings);
+  var add = document.getElementById('addClosureBtn');
+  if (add) add.addEventListener('click', addClosure);
+
+  // 「解除」按鈕是動態產生的 → 事件委派。綁在 list 容器上而不是 document，
+  // 容器重畫不影響監聽器。
+  var list = document.getElementById('closureList');
+  if (list) list.addEventListener('click', function (e) {
+    var btn = e.target.closest('[data-unclose-from]');
+    if (!btn) return;
+    removeClosure(btn.getAttribute('data-unclose-from'), btn.getAttribute('data-unclose-to'));
+  });
+})();
+

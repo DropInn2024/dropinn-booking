@@ -2225,6 +2225,106 @@
               </div>
             </div>
 
+            <!-- ── 訂房設定與關房 ───────────────────────────────────────
+                 匯款帳號、開放訂房範圍、花火節時程、關房日曆。
+                 這四項以前都寫死在程式裡，改一次要發一次版。 -->
+            <div class="settings-section" data-section="booking" id="section-booking">
+              <div class="settings-section-header" data-section-toggle="booking">
+                <span class="settings-section-title">訂房設定與關房</span>
+                <span class="settings-section-arrow">▼</span>
+              </div>
+              <div id="settingsPanelBooking" class="settings-section-body">
+
+                <!-- 匯款帳號 -->
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">匯款帳號</div>
+                <p class="text-[10px] text-stone-400 mb-3 tracking-wide">
+                  客人下單成功的畫面、預訂確認信、以及他自己查詢訂單時看到的帳號。
+                  沒填的話那三個地方都是空白，客人會不知道錢要匯去哪裡。
+                </p>
+                <textarea id="setBankInfo" rows="3" placeholder="例：700 郵局 代號 700&#10;帳號 0000000-0000000&#10;戶名：○○○"
+                  class="!border !rounded-lg !px-3 !py-2 !bg-white w-full text-sm font-mono"></textarea>
+                <div id="setBankHint" class="text-[10px] text-stone-400 mt-1 tracking-wide"></div>
+
+                <div class="border-t border-stone-100 mt-5 mb-4"></div>
+
+                <!-- 開放訂房範圍 -->
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">開放訂房範圍</div>
+                <div class="flex items-center flex-wrap gap-2">
+                  <span class="text-sm text-stone-500">線上開放至往後</span>
+                  <input id="setOpenMonths" type="number" min="1" max="120" step="1"
+                    class="!border !rounded-lg !px-3 !py-2 !bg-white" style="width:90px" placeholder="18" />
+                  <span class="text-sm text-stone-500">個月</span>
+                  <span id="setOpenUntil" class="text-xs text-stone-400"></span>
+                </div>
+                <p class="text-[10px] text-stone-400 mt-2 tracking-wide">
+                  住宿、租車、行程、船票共用這個範圍。⚠️ 行程與租車的成本是跟業者一年一簽的，
+                  開得太遠的話，明年的單會用今年談的成本算利潤 —— 業者調價時那幾張單的實際毛利會比系統顯示的低。
+                </p>
+
+                <div class="border-t border-stone-100 mt-5 mb-4"></div>
+
+                <!-- 花火節 -->
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">花火節時程</div>
+                <p class="text-[10px] text-stone-400 mb-3 tracking-wide">
+                  改這裡，首頁右下角的膠囊、旅遊手冊、入住手冊、漂流地圖四個地方會同步。
+                </p>
+                <div class="grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-[10px] text-stone-400 tracking-wider block mb-1">年份</label>
+                    <input id="setFwYear" type="text" placeholder="2027"
+                      class="!border !rounded-lg !px-3 !py-2 !bg-white w-full text-sm" />
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-stone-400 tracking-wider block mb-1">期間</label>
+                    <input id="setFwSeason" type="text" placeholder="5 月至 7 月初"
+                      class="!border !rounded-lg !px-3 !py-2 !bg-white w-full text-sm" />
+                  </div>
+                  <div class="col-span-2">
+                    <label class="text-[10px] text-stone-400 tracking-wider block mb-1">官方連結</label>
+                    <input id="setFwUrl" type="url" placeholder="https://penghutravel.com/"
+                      class="!border !rounded-lg !px-3 !py-2 !bg-white w-full text-sm" />
+                  </div>
+                </div>
+
+                <div class="flex items-center flex-wrap gap-2 mt-4">
+                  <button id="saveBookingSettingsBtn" class="btn-outline !py-2 !px-4 !text-xs">儲存設定</button>
+                  <span id="bookingSettingsMsg" class="text-xs text-stone-400"></span>
+                </div>
+
+                <div class="border-t border-stone-100 mt-6 mb-4"></div>
+
+                <!-- 關房 -->
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">關房（不開放入住的日子）</div>
+                <p class="text-[10px] text-stone-400 mb-3 tracking-wide">
+                  農曆年、家人回來、整修都用這裡。關起來的日子客人的日曆上點不下去，後端也會擋。
+                  已經有訂單的日子不能關 —— 要先取消那張訂單。
+                </p>
+                <div class="bg-stone-50 rounded-xl p-4 grid grid-cols-2 gap-3">
+                  <div>
+                    <label class="text-[10px] text-stone-400 tracking-wider block mb-1">從</label>
+                    <input id="closeFrom" type="date" class="!border !rounded-lg !px-3 !py-2 !bg-white w-full text-sm" />
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-stone-400 tracking-wider block mb-1">到（含這天）</label>
+                    <input id="closeTo" type="date" class="!border !rounded-lg !px-3 !py-2 !bg-white w-full text-sm" />
+                  </div>
+                  <div class="col-span-2">
+                    <label class="text-[10px] text-stone-400 tracking-wider block mb-1">原因（只有你看得到）</label>
+                    <input id="closeReason" type="text" placeholder="例：農曆年・家人回來"
+                      class="!border !rounded-lg !px-3 !py-2 !bg-white w-full text-sm" />
+                  </div>
+                  <div class="col-span-2 flex items-center flex-wrap gap-2">
+                    <button id="addClosureBtn" class="btn-outline !py-2 !px-4 !text-xs">關閉這段日期</button>
+                    <span id="closureMsg" class="text-xs text-stone-400"></span>
+                  </div>
+                </div>
+
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mt-5 mb-3">目前關閉中</div>
+                <div id="closureList" class="space-y-2 text-sm"></div>
+
+              </div>
+            </div>
+
             <div class="settings-section" data-section="recommend" id="section-recommend">
               <div class="settings-section-header" data-section-toggle="recommend">
                 <span class="settings-section-title">推薦記錄</span>
@@ -3264,7 +3364,7 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261225d"></script>
+    <script src="/notforyou/home/app.js?v=20261226a"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>

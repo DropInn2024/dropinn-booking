@@ -22,6 +22,10 @@ import {
   cancelLinkedTourOrders, sweepExpiredRealname,
 } from './routes/tours.js';
 import { lineWebhook } from './routes/line.js';
+import {
+  getPublicSettings, getAdminSettings, setAdminSettings,
+  listClosures, addClosures, removeClosures,
+} from './routes/siteSettings.js';
 import { sendEmail } from './lib/email.js';
 import {
   checkInReminderHtml, cancellationHtml,
@@ -119,6 +123,10 @@ export default {
       if (itinPhotoMatch && request.method === 'GET') {
         return await serveItineraryPhoto(env, itinPhotoMatch[1], itinPhotoMatch[2]);
       }
+
+      // 站台公開設定（花火節時程、開放訂房到哪天）。不含匯款帳號。
+      if (path === '/api/site/settings' && request.method === 'GET')
+        return c(await getPublicSettings(request, env));
 
       if (path === '/api/booking/dates' && request.method === 'GET')
         return c(await getBookedDates(env));
@@ -320,6 +328,20 @@ export default {
 
         if (path === '/api/admin/health' && request.method === 'GET')
           return c(await adminHealth(request, env));
+
+        // 站台設定（匯款帳號、開放訂房月數、花火節時程）
+        if (path === '/api/admin/settings' && request.method === 'GET')
+          return c(await getAdminSettings(request, env));
+        if (path === '/api/admin/settings' && request.method === 'POST')
+          return c(await setAdminSettings(request, env));
+
+        // 關房日曆（雫旅自家，非同業 agency_blocks）
+        if (path === '/api/admin/closures' && request.method === 'GET')
+          return c(await listClosures(request, env));
+        if (path === '/api/admin/closures' && request.method === 'POST')
+          return c(await addClosures(request, env));
+        if (path === '/api/admin/closures' && request.method === 'DELETE')
+          return c(await removeClosures(request, env));
 
         if (path === '/api/admin/finance' && request.method === 'GET')
           return c(await adminFinanceStats(request, env));
