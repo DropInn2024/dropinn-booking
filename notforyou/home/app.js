@@ -223,133 +223,135 @@ function hkInit() {
         return '<div style="text-align:center;font-size:10px;letter-spacing:0.1em;color:#8a7a6a;padding:4px 0;">' + d + '</div>';
       }).join('');
     }
-    // 累積支出視圖 — 切到房務 tab 時自動載一次
-    hkLoadSummary();
-    // 重新整理按鈕
-    var refreshBtn = document.getElementById('hkSummaryRefreshBtn');
-    if (refreshBtn) refreshBtn.addEventListener('click', hkLoadSummary);
-    // 「結算此月」按鈕（事件委派到 list 容器）
-    var summaryListEl = document.getElementById('hkSummaryMonthList');
-    if (summaryListEl) {
-      summaryListEl.addEventListener('click', function(e) {
-        // 「已收到錢」切換（已結算月份）
-        var recBtn = e.target.closest('[data-action="hkReceivedToggle"]');
-        if (recBtn) {
-          var rmk = recBtn.dataset.month;
-          if (!rmk) return;
-          var newState = recBtn.dataset.received !== '1';
-          recBtn.disabled = true;
-          _nfyFetch('POST', '/api/hk/received', { month: rmk, received: newState })
-            .then(function(d) {
-              if (!d || !d.success) {
-                showToast('更新失敗：' + (d && d.error || '未知錯誤'));
-                recBtn.disabled = false;
-                return;
-              }
-              hkLoadSummary();
-            })
-            .catch(function(err) {
-              showToast('更新失敗：' + (err && err.message || err));
-              recBtn.disabled = false;
-            });
-          return;
-        }
-        var btn = e.target.closest('[data-action="hkSummarySettle"]');
-        if (!btn) return;
-        var mk = btn.dataset.month;
-        if (!mk) return;
-        if (!confirm('確認對「' + mk + '」進行月結？\n月結後本月所有清潔費與雜項不可修改。')) return;
-        btn.disabled = true;
-        btn.textContent = '結算中…';
-        _nfyFetch('POST', '/api/hk/settle', { month: mk })
-          .then(function(d) {
-            if (!d || !d.success) {
-              showToast('結算失敗：' + (d && d.error || '未知錯誤'));
-              btn.disabled = false;
-              btn.textContent = '結算此月';
-              return;
-            }
-            hkLoadSummary();  // 重新載入整張表
-          })
-          .catch(function(err) {
-            showToast('結算失敗：' + (err && err.message || err));
-            btn.disabled = false;
-            btn.textContent = '結算此月';
-          });
-      });
-    }
   }
   document.getElementById('hkMonthMain').textContent = MONTHS_HK[hkMonth];
   document.getElementById('hkMonthYear').textContent = String(hkYear);
   hkLoadAndRender();
 }
 
-// 累積支出（跨月份）— 只給金額，不給訂單細節
-function hkLoadSummary() {
-  var listEl  = document.getElementById('hkSummaryMonthList');
-  var grandEl = document.getElementById('hkSummaryGrand');
-  var settEl  = document.getElementById('hkSummarySettled');
-  var pendEl  = document.getElementById('hkSummaryPending');
-  if (!listEl) return;
-  listEl.innerHTML = '<div style="text-align:center;padding:24px 0;color:#8a7a6a;font-size:12px;letter-spacing:0.12em;">載入中…</div>';
+/* ── 房務費用・年度總表 ─────────────────────────────────────────
+   「完整帳目 → 房務費用」點進來的第一層：一年攤開成 12 列，每列是那個月的
+   清潔費狀態（填了幾筆、月結了沒、錢付了沒）。點任一列才進到那個月的明細，
+   跟「月支出・年度總表」是同一種層次。
 
-  _nfyFetch('GET', '/api/hk/summary')
-    .then(function(data) {
-      if (!data || !data.success) {
-        listEl.innerHTML = '<div style="text-align:center;padding:24px 0;color:#b8795a;font-size:12px;">載入失敗</div>';
-        return;
-      }
-      var fmt = function(n) { return 'NT$ ' + Number(n || 0).toLocaleString(); };
-      grandEl.textContent = fmt(data.grandTotal);
-      settEl.textContent  = fmt(data.settledTotal);
-      pendEl.textContent  = fmt(data.pendingTotal);
+   資料來自 /api/hk/summary，它一次回所有月份（依退房月份分組），這裡依年份篩。
+   一個月有兩個金額要分清楚：月結當下寫進 housekeeping_settlements 的
+   settledAmount（財報認的就是它），以及現在重新加總的 total。月結之後又改過
+   清潔費的話兩者會對不上，財報就會跟房務頁看到的數字不一樣 —— 這裡標出來。 */
+var _hkyYear = null;
+var _hkySummary = null;      // /api/hk/summary 的原始回應，換年份時不重查
 
-      if (!data.months || !data.months.length) {
-        listEl.innerHTML = '<div style="text-align:center;padding:24px 0;color:#8a7a6a;font-size:12px;letter-spacing:0.12em;">尚無資料</div>';
-        return;
-      }
-      var html = '<div style="border-top:1px solid rgba(181,171,160,0.2);">';
-      data.months.forEach(function(m) {
-        var ms = m.monthKey.split('-');
-        var label = (MONTHS_HK[Number(ms[1])-1] || ms[1]+'月') + ' ' + ms[0];
-        var badge;
-        if (m.isSettled) {
-          badge = '<span style="display:inline-block;padding:2px 9px;border-radius:12px;font-size:10px;letter-spacing:0.12em;background:rgba(164,181,197,0.20);color:#2a4258;margin-left:8px;">已結算' + (m.settledAt ? ' · ' + (m.settledAt||'').slice(0,10) : '') + '</span>';
-        } else if (m.canSettle) {
-          badge = '<span style="display:inline-block;padding:2px 9px;border-radius:12px;font-size:10px;letter-spacing:0.12em;background:rgba(165,90,79,0.13);color:var(--highlight);margin-left:8px;">可結算</span>';
-        } else {
-          badge = '<span style="display:inline-block;padding:2px 9px;border-radius:12px;font-size:10px;letter-spacing:0.12em;background:rgba(230,124,115,0.15);color:#7a3030;margin-left:8px;">待填 ' + (m.expectedCount - m.orderCount) + '/' + m.expectedCount + '</span>';
-        }
-        html += '<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;padding:14px 4px;border-bottom:1px solid rgba(181,171,160,0.15);flex-wrap:wrap;">';
-        html += '<div style="flex:1;min-width:180px;">';
-        html += '<div style="font-family:\'Cormorant Garamond\',serif;font-size:16px;color:var(--ink);letter-spacing:0.05em;">' + label + badge + '</div>';
-        html += '<div style="font-size:11px;color:#8a7a6a;letter-spacing:0.06em;margin-top:3px;">' +
-                  '訂單清潔 ' + fmt(m.ordersTotal) + '（' + m.orderCount + '/' + m.expectedCount + ' 筆）' +
-                  ' · 其他 ' + fmt(m.extrasTotal) + '（' + m.extraCount + ' 筆）' +
-                '</div>';
-        html += '</div>';
-        html += '<div style="display:flex;align-items:center;gap:12px;">';
-        html += '<div style="font-family:\'Cormorant Garamond\',serif;font-size:20px;color:var(--ink);">' + fmt(m.total) + '</div>';
-        if (m.canSettle) {
-          html += '<button data-action="hkSummarySettle" data-month="' + m.monthKey + '" style="padding:6px 14px;background:#8a7868;color:#f8f5ef;border:none;border-radius:14px;font-family:inherit;font-size:11px;letter-spacing:0.12em;cursor:pointer;white-space:nowrap;">結算此月</button>';
-        }
-        if (m.isSettled) {
-          var recOn = !!m.received;
-          html += '<button data-action="hkReceivedToggle" data-month="' + m.monthKey + '" data-received="' + (recOn ? '1' : '0') + '"' +
-                  ' title="' + (recOn && m.receivedAt ? '已於 ' + (m.receivedAt||'').slice(0,10) + ' 標記收款' : '標記本月清潔費已付／已收到錢') + '"' +
-                  ' style="padding:6px 12px;border:none;border-radius:14px;cursor:pointer;font-family:inherit;font-size:11px;letter-spacing:0.08em;white-space:nowrap;background:' +
-                  (recOn ? 'rgba(122,160,130,0.20)' : '#f2efeb') + ';color:' + (recOn ? '#3f6b4a' : '#8a7a6a') + ';">' +
-                  (recOn ? '✓ 已收到錢' : '標記已收款') + '</button>';
-        }
-        html += '</div>';
-        html += '</div>';
-      });
-      html += '</div>';
-      listEl.innerHTML = html;
+function openHkYearModal(y) {
+  var modal = document.getElementById('hkYearModal');
+  if (!modal) return;
+  var sel = document.getElementById('hkyYear');
+  if (sel && !sel.options.length) {
+    var now = new Date().getFullYear();
+    for (var k = now + 1; k >= now - 3; k--) {
+      var o = document.createElement('option');
+      o.value = k; o.textContent = k + ' 年';
+      sel.appendChild(o);
+    }
+  }
+  var target = String(y || (sel && sel.value) || new Date().getFullYear());
+  if (sel) sel.value = target;
+  _hkyYear = target;
+  _lockScroll();
+  modal.classList.add('active');
+  loadHkYear(true);
+}
+
+function closeHkYearModal() {
+  var m = document.getElementById('hkYearModal');
+  if (m) m.classList.remove('active');
+  _unlockScroll();
+  _refreshDetailedReportIfDirty();
+}
+
+function loadHkYear(force) {
+  var listEl = document.getElementById('hkyList');
+  if (!listEl) return Promise.resolve();
+  if (!force && _hkySummary) { renderHkYear(); return Promise.resolve(); }
+  listEl.innerHTML = '<div class="fey-loading">載入中…</div>';
+  return _nfyFetch('GET', '/api/hk/summary')
+    .then(function (data) {
+      if (!data || !data.success) throw new Error((data && data.error) || '讀取失敗');
+      _hkySummary = data;
+      renderHkYear();
     })
-    .catch(function(err) {
-      listEl.innerHTML = '<div style="text-align:center;padding:24px 0;color:#b8795a;font-size:12px;">載入失敗：' + (err && err.message || err) + '</div>';
+    .catch(function (e) {
+      listEl.innerHTML = '<div class="fey-loading">讀取失敗：' + ((e && e.message) || '') + '</div>';
     });
+}
+
+function renderHkYear() {
+  var listEl   = document.getElementById('hkyList');
+  var totalsEl = document.getElementById('hkyTotals');
+  var hintEl   = document.getElementById('hkyHint');
+  if (!listEl || !_hkySummary) return;
+  var nt = function (n) { return 'NT$ ' + Number(n || 0).toLocaleString(); };
+  var byMonth = {};
+  (_hkySummary.months || []).forEach(function (m) { byMonth[m.monthKey] = m; });
+
+  var grand = 0, settled = 0, pending = 0, mismatches = 0;
+  var html = '<div style="border-top:1px solid rgba(181,171,160,0.2);">';
+  for (var mm = 1; mm <= 12; mm++) {
+    var mk = _hkyYear + '-' + String(mm).padStart(2, '0');
+    var m = byMonth[mk];
+    // 月結過就認月結當下的金額（財報也認它），沒月結就用現在的加總
+    var shown = !m ? 0 : (m.isSettled && m.settledAmount != null ? m.settledAmount : m.total);
+    grand += shown;
+    if (m && m.isSettled) settled += shown; else pending += shown;
+
+    var empty = !m || (!m.expectedCount && !m.extraCount);
+    var badge = '';
+    if (m && m.isSettled) {
+      badge = '<span class="hky-badge" style="background:rgba(164,181,197,0.20);color:#2a4258;">已結算'
+            + (m.settledAt ? ' · ' + String(m.settledAt).slice(0, 10) : '') + '</span>'
+            + (m.received ? '<span class="hky-badge" style="background:rgba(122,160,130,0.20);color:#3f6b4a;">已付款</span>' : '');
+    } else if (m && m.canSettle) {
+      badge = '<span class="hky-badge" style="background:rgba(165,90,79,0.13);color:var(--highlight);">可結算</span>';
+    } else if (m && m.expectedCount > m.orderCount) {
+      badge = '<span class="hky-badge" style="background:rgba(230,124,115,0.15);color:#7a3030;">待填 '
+            + (m.expectedCount - m.orderCount) + '/' + m.expectedCount + '</span>';
+    }
+    // 月結後又被改過：財報跟房務頁會對不上，這是最容易被忽略的帳差
+    var warn = '';
+    if (m && m.isSettled && m.settledAmount != null && m.settledAmount !== m.total) {
+      mismatches++;
+      warn = '<div style="font-size:10px;color:#a04a40;letter-spacing:0.04em;margin-top:3px;">月結後被改過：現在重算是 '
+           + nt(m.total) + '，財報認的是 ' + nt(m.settledAmount) + '</div>';
+    }
+
+    html += '<div class="hky-row' + (empty ? ' hky-empty' : '') + '"'
+          + (empty ? '' : ' data-hky-month="' + mk + '" title="看 ' + mm + ' 月的明細"') + '>';
+    html += '<div style="min-width:60px;font-family:\'Cormorant Garamond\',serif;font-size:16px;color:var(--ink);">' + mm + ' 月</div>';
+    html += '<div style="flex:1;min-width:0;">';
+    if (empty) {
+      html += '<div style="font-size:11px;color:#8a7a6a;letter-spacing:0.06em;">本月無退房訂單</div>';
+    } else {
+      html += '<div style="font-size:12px;color:var(--ink);">' + badge + '</div>';
+      html += '<div style="font-size:11px;color:#8a7a6a;letter-spacing:0.06em;margin-top:3px;">'
+            + '訂單清潔 ' + nt(m.ordersTotal) + '（' + m.orderCount + '/' + m.expectedCount + ' 筆）'
+            + (m.extraCount ? ' · 其他 ' + nt(m.extrasTotal) + '（' + m.extraCount + ' 筆）' : '')
+            + '</div>' + warn;
+    }
+    html += '</div>';
+    html += '<div style="font-family:\'Cormorant Garamond\',serif;font-size:19px;color:' + (empty ? '#c9c2b8' : 'var(--ink)') + ';min-width:84px;text-align:right;white-space:nowrap;">' + (empty ? '—' : nt(shown)) + '</div>';
+    html += '</div>';
+  }
+  html += '</div>';
+  listEl.innerHTML = html;
+
+  if (totalsEl) {
+    var tile = function (label, val, color) {
+      return '<div class="rounded-lg px-3 py-2 text-center" style="background:#f7f5f1;">'
+        + '<div class="text-[10px] text-stone-400 tracking-[0.12em] mb-1">' + label + '</div>'
+        + '<div class="garamond font-light" style="font-size:15px;white-space:nowrap;color:' + (color || '#5b5247') + ';">' + nt(val) + '</div></div>';
+    };
+    totalsEl.innerHTML = tile(_hkyYear + ' 全年', grand) + tile('已結算', settled, '#2a4258') + tile('未結算', pending, '#8a6a2a');
+  }
+  if (hintEl) hintEl.textContent = mismatches ? (mismatches + ' 個月月結後被改過，財報與房務頁對不上') : '';
 }
 
 function hkPrevMonth() {
@@ -736,7 +738,7 @@ function openAddonCostModal(monthOverride) {
 function closeAddonCostModal() {
   var m = document.getElementById('addonCostModal');
   if (m) m.classList.remove('active');
-  _reopenDetailedReportIfNeeded();
+  _refreshDetailedReportIfDirty();
 }
 
 function loadAddonCostModalContent(month) {
@@ -917,7 +919,7 @@ function openHkCostModal(monthOverride) {
 function closeHkCostModal() {
   var m = document.getElementById('hkCostModal');
   if (m) m.classList.remove('active');
-  _reopenDetailedReportIfNeeded();
+  _refreshDetailedReportIfDirty();
 }
 
 function loadHkCostModalContent(month) {
@@ -1699,6 +1701,9 @@ let _loadOrdersAttempts = 0;
 let ADMIN_API_KEY = sessionStorage.getItem('admin_key');
 
 async function _nfyFetch(method, path, body) {
+  /* 只要送出過非 GET，完整帳目的數字就可能變了。標在這裡而不是每個儲存成功的
+     地方，是因為漏標一處就會看到舊數字 —— 寧可多查一次，也不要給錯的帳。 */
+  if (method && method !== 'GET') _detailedReportDirty = true;
   const token = ADMIN_API_KEY || sessionStorage.getItem('admin_key');
   const opts = {
     method,
@@ -2611,8 +2616,18 @@ function renderHkReport(data, mk, contentEl, badgeEl, opts) {
       html += '<div style="width:6px;height:6px;border-radius:50%;flex-shrink:0;background:' + (hasCost ? '#80b880' : '#e0b880') + '"></div>';
       // 日期
       html += '<div style="min-width:42px;font-family:\'Cormorant Garamond\',serif;font-size:15px;color:#8a7a6a;">' + datePart + '</div>';
-      // 姓名 + 間數
-      html += '<div style="flex:1;font-size:12px;color:#1a1210;">' + escapeHtml(o.name || '—') + '</div>';
+      // 姓名（可點開訂單）＋ 間數 ＋ 兩種留言：
+      //   housekeepingNote = 你留給房務的提醒；cost.note = 房務填金額時寫的話。
+      //   以前的房務管理頁看得到這些，改版時掉了，沒有留言就看不出那個月為什麼貴。
+      html += '<div style="flex:1;min-width:0;text-align:left;">';
+      html += '<a href="#" data-hk-order="' + escapeHtml(o.orderID) + '" style="font-size:12px;color:#8a6a3a;text-decoration:underline;">' + escapeHtml(o.name || o.orderID) + '</a>';
+      if (o.housekeepingNote) {
+        html += '<div style="font-size:10px;color:#8a7a6a;margin-top:2px;line-height:1.4;">給房務：' + escapeHtml(o.housekeepingNote) + '</div>';
+      }
+      if (o.cost && o.cost.note) {
+        html += '<div style="font-size:10px;color:#3f6b4a;margin-top:2px;line-height:1.4;">房務留言：' + escapeHtml(o.cost.note) + '</div>';
+      }
+      html += '</div>';
       html += '<div style="font-size:11px;color:#8a7a6a;min-width:30px;text-align:right;">' + (o.rooms||'—') + ' 間</div>';
       // 預估
       html += '<div style="min-width:68px;text-align:right;">';
@@ -2674,6 +2689,14 @@ function renderHkReport(data, mk, contentEl, badgeEl, opts) {
   html += '</div>';
 
   contentEl.innerHTML = html;
+
+  // 訂單連結 → 開訂單視窗（疊在房務明細上面，關掉就回到這裡）
+  contentEl.querySelectorAll('a[data-hk-order]').forEach(function (a) {
+    a.addEventListener('click', function (e) {
+      e.preventDefault();
+      viewOrder(a.getAttribute('data-hk-order'));
+    });
+  });
 
   // 新增雜項 toggle
   var addBtn = document.getElementById('hkAddExtraBtn');
@@ -3852,7 +3875,7 @@ function openMonthlyExpenseModal(monthOverride) {
 function closeMonthlyExpenseModal() {
   document.getElementById('monthlyExpenseModal').classList.remove('active');
   _unlockScroll();
-  _reopenDetailedReportIfNeeded();
+  _refreshDetailedReportIfDirty();
 }
 function submitMonthlyExpense() {
   var ym = document.getElementById('meYearMonth').value;
@@ -4093,8 +4116,20 @@ function closeBreakdown() {
   _unlockScroll();
 }
 
-// 完整帳目 → 點明細卡片開編輯 modal，關掉後要回到完整帳目（而非財務首頁）
-var _returnToDetailedReport = false;
+/* 完整帳目 → 點某一列開子視窗。
+   以前的做法是「關掉完整帳目 → 開子視窗 → 子視窗關掉再把完整帳目開回來並重查」，
+   副作用有三個：子視窗關掉後常常掉回財務首頁（finance-year 的關閉沒接上回跳）、
+   每次都重查一次 detailed（看三項就查三次，難怪慢）、而且回來時捲動位置沒了。
+   現在改成完整帳目留在底下不關，子視窗靠 z-index 疊上去（見前面的疊放順序）。
+   只有真的寫入過才重查，沒改東西就直接看回原畫面。 */
+var _detailedReportDirty = false;
+function _refreshDetailedReportIfDirty() {
+  var m = document.getElementById('detailedReportModal');
+  if (!m || !m.classList.contains('active')) return;
+  if (!_detailedReportDirty) return;
+  _detailedReportDirty = false;
+  queryDetailedReport();
+}
 function _getReportMonthKey() {
   var yEl = document.getElementById('reportYear');
   var mEl = document.getElementById('reportMonth');
@@ -4103,13 +4138,7 @@ function _getReportMonthKey() {
   if (!y || !m) return '';        // 全年模式 → 無單一月份，讓編輯 modal 用自己的預設
   return y + '-' + String(m).padStart(2, '0');
 }
-function _reopenDetailedReportIfNeeded() {
-  if (!_returnToDetailedReport) return;
-  _returnToDetailedReport = false;
-  _lockScroll();
-  document.getElementById('detailedReportModal').classList.add('active');
-  queryDetailedReport();          // 重新查詢，反映剛剛在編輯 modal 做的改動
-}
+
 function queryDetailedReport() {
   var yearEl = document.getElementById('reportYear');
   var monthEl = document.getElementById('reportMonth');
@@ -4793,6 +4822,26 @@ document.querySelectorAll('.admin-tab[data-tab]').forEach(function(btn) {
 });
 document.getElementById('closeOrderModalBtn').addEventListener('click', function() { closeModal(); });
 document.getElementById('closeDetailedReportXBtn').addEventListener('click', function() { closeDetailedReportModal(); });
+
+// ── 房務費用・年度總表 ──────────────────────────────
+(function () {
+  var closeX = document.getElementById('hkyCloseX');
+  if (closeX) closeX.addEventListener('click', closeHkYearModal);
+  var sel = document.getElementById('hkyYear');
+  if (sel) sel.addEventListener('change', function () { _hkyYear = this.value; renderHkYear(); });
+  var list = document.getElementById('hkyList');
+  if (list) {
+    list.addEventListener('click', function (e) {
+      var row = e.target.closest('[data-hky-month]');
+      if (!row) return;
+      openHkCostModal(row.getAttribute('data-hky-month'));   // 疊在年度總表上面
+    });
+  }
+  var modal = document.getElementById('hkYearModal');
+  if (modal) {
+    modal.addEventListener('click', function (e) { if (e.target === modal) closeHkYearModal(); });
+  }
+})();
 document.getElementById('queryDetailedReportBtn').addEventListener('click', function() { queryDetailedReport(); });
 document.getElementById('downloadReportCsvBtn').addEventListener('click', function() { downloadReportCsv(); });
 // 完整帳目 modal：年份 / 月份選單改變時自動重新查詢
@@ -4807,11 +4856,14 @@ document.getElementById('detailedReportContent').addEventListener('click', funct
   if (rowHit) {
     e.stopPropagation();
     var what = rowHit.getAttribute('data-ledger-row');
-    if (what === 'hk-drill') { openBreakdown('hk'); return; }
+    // 房務費用先給年度總表（一年 12 列），點某個月才進那個月的明細
+    if (what === 'hk-drill') {
+      var ryHk = document.getElementById('reportYear');
+      openHkYearModal(ryHk && ryHk.value);
+      return;
+    }
     if (what === 'monthly') {
       var rmk0 = _getReportMonthKey();
-      _returnToDetailedReport = true;
-      closeDetailedReportModal();
       var ryEl0 = document.getElementById('reportYear');
       if (!rmk0 && typeof openFinanceYearExpense === 'function') {
         openFinanceYearExpense(ryEl0 && ryEl0.value);
@@ -4827,8 +4879,7 @@ document.getElementById('detailedReportContent').addEventListener('click', funct
   if (!card) return;
   var action = card.getAttribute('data-ledger-action');
   var rmk = _getReportMonthKey();        // 完整帳目目前選的月份（全年模式為空字串）
-  _returnToDetailedReport = true;        // 編輯 modal 關掉後回到完整帳目
-  closeDetailedReportModal();
+  // 完整帳目留在底下，子視窗疊上去；關掉子視窗就直接看回原畫面。
   // 編輯目標跟著你正在看的範圍走：看全年就開年度總表，看單月就開那一個月。
   if (action === 'monthly') {
     var ryEl = document.getElementById('reportYear');
@@ -4838,9 +4889,11 @@ document.getElementById('detailedReportContent').addEventListener('click', funct
       openMonthlyExpenseModal(rmk);
     }
   }
-  else if (action === 'hk') openHkCostModal(rmk);
+  else if (action === 'hk') {
+    var ryHk2 = document.getElementById('reportYear');
+    if (rmk) openHkCostModal(rmk); else openHkYearModal(ryHk2 && ryHk2.value);
+  }
   else if (action === 'addon') openAddonCostModal(rmk);
-  else _returnToDetailedReport = false;  // 未知 action，不開 modal 也不回跳
 });
 
 // ── 重設密碼功能（同業管理）────────────────────────────────────

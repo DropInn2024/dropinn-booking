@@ -214,7 +214,7 @@ export async function adminHkReport(request, env) {
 
   // 本月退房訂單
   const ordersRes = await env.DB.prepare(`
-    SELECT orderID, name, checkIn, checkOut, rooms, status
+    SELECT orderID, name, checkIn, checkOut, rooms, status, housekeepingNote
     FROM orders
     WHERE status != '取消' AND substr(checkOut, 1, 7) = ?
     ORDER BY checkOut ASC

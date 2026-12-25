@@ -307,6 +307,8 @@
   function close() {
     if (Object.keys(edits).length && !confirm('有未儲存的變更，確定關閉？')) return;
     $('financeYearExpenseModal').classList.remove('active');
+    // 完整帳目留在底下沒關，改過的話讓它重查一次（沒改就不查）
+    if (typeof _refreshDetailedReportIfDirty === 'function') _refreshDetailedReportIfDirty();
   }
 
   var booted = false;
