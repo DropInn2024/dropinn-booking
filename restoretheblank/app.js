@@ -62,7 +62,15 @@ window.FRONTEND_CONFIG =
   /* ── 日曆邏輯 ────────────────────────────────────────────── */
   var currentYear  = new Date().getFullYear();
   var currentMonth = new Date().getMonth();
+  /* 訂單快取只為了讓左右翻月份不卡；但這一頁常常整天開著，
+     老闆那邊取消或改日期時這裡不會知道，所以給它一個保鮮期。
+     過期就重查，翻回同一個月也會拿到最新的。 */
   var ordersCache  = {};
+  var ordersCacheAt = {};
+  var ORDERS_TTL_MS = 60 * 1000;
+  function ordersCacheFresh(mk) {
+    return !!ordersCache[mk] && (Date.now() - (ordersCacheAt[mk] || 0) < ORDERS_TTL_MS);
+  }
   var currentOrders = [];
 
   function _hkFetch(path) {
@@ -274,6 +282,14 @@ window.FRONTEND_CONFIG =
     dayDetailEl.classList.add('show');
   }
 
+  /* 切回這個分頁時重查一次：房務早上打開電腦看到的要是今天最新的狀態，
+     不是昨天留在螢幕上的那份。 */
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState !== 'visible') return;
+    ordersCacheAt = {};
+    loadAndRender();
+  });
+
   /* ── 事件委派：日曆格點擊 ─────────────────────────────── */
   document.getElementById('calGrid').addEventListener('click', function (e) {
     var cell = e.target.closest('[data-action="showDayDetail"]');
@@ -303,12 +319,13 @@ window.FRONTEND_CONFIG =
 
     function doRender(orders) {
       ordersCache[mk] = orders;
+      ordersCacheAt[mk] = Date.now();
       loading.style.display = 'none';
       grid.style.display = 'grid';
       renderCal(orders);
     }
 
-    if (ordersCache[mk]) { doRender(ordersCache[mk]); return; }
+    if (ordersCacheFresh(mk)) { doRender(ordersCache[mk]); return; }
 
     _hkFetch('/api/restoretheblank/orders?month=' + mk)
       .then(function (data) {
@@ -325,6 +342,7 @@ window.FRONTEND_CONFIG =
       .then(function (data) {
         var orders = (data.success ? data.orders : []) || [];
         ordersCache[monthStr()] = orders;
+        ordersCacheAt[monthStr()] = Date.now();
         renderToday(orders);
         document.getElementById('calLoading').style.display = 'none';
         document.getElementById('calGrid').style.display = 'grid';

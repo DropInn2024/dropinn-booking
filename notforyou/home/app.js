@@ -77,8 +77,14 @@ function toggleSection(id) {
   }
 }
 // ── 手機捲動鎖定（用於其他 modal）─────────────
+/* modal 會疊（完整帳目 → 明細 → 訂單），所以鎖定要用計數。
+   不計數的話：內層開啟時 body 已經是 position:fixed，window.scrollY 讀到 0，
+   _scrollLockY 被覆蓋成 0；內層一關就整個解鎖（外層 modal 底下的頁面又能捲了），
+   而且捲回最上面，原本看到的位置就不見了。 */
 var _scrollLockY = 0;
+var _scrollLockDepth = 0;
 function _lockScroll() {
+  if (_scrollLockDepth++ > 0) return;      // 已經鎖著，只記一層
   _scrollLockY = window.scrollY || window.pageYOffset || 0;
   document.body.style.overflow = 'hidden';
   document.body.style.position = 'fixed';
@@ -86,12 +92,47 @@ function _lockScroll() {
   document.body.style.width = '100%';
 }
 function _unlockScroll() {
+  if (_scrollLockDepth > 0 && --_scrollLockDepth > 0) return;   // 還有外層開著
+  _scrollLockDepth = 0;
   document.body.style.overflow = '';
   document.body.style.position = '';
   document.body.style.top = '';
   document.body.style.width = '';
   window.scrollTo(0, _scrollLockY);
 }
+
+/* ── modal 的疊放順序 ───────────────────────────────────────
+   所有 .modal 的 z-index 都是 1000，同層時誰在 HTML 裡寫得晚、誰就蓋在上面。
+   orderModal 寫在 detailedReportModal 前面，所以從「完整帳目 → 明細 → 點訂單」
+   進去時，訂單視窗其實有開，只是被完整帳目蓋住，要先關掉才看得到 ——
+   看起來就像點了沒反應。
+   不改 HTML 的先後（會牽動其他疊法），改成「後開的自動墊高一層」：
+   modal 一拿到 .active 就給它比目前最高再高 1，失去 .active 就還原。
+   全部關掉後歸零，不會一路往上疊到蓋掉 toast（z-index 9999）。 */
+(function () {
+  var BASE = 1000, top = BASE;
+  function sync(el) {
+    if (!el || el.nodeType !== 1 || !el.classList || !el.classList.contains('modal')) return;
+    if (el.classList.contains('active')) {
+      if (el.dataset.zRaised) return;
+      top += 1;
+      el.style.zIndex = String(top);
+      el.dataset.zRaised = '1';
+    } else if (el.dataset.zRaised) {
+      el.style.zIndex = '';
+      delete el.dataset.zRaised;
+      if (!document.querySelector('.modal.active')) top = BASE;
+    }
+  }
+  new MutationObserver(function (list) {
+    list.forEach(function (m) {
+      if (m.type === 'attributes') sync(m.target);
+      else Array.prototype.forEach.call(m.addedNodes, sync);
+    });
+  }).observe(document.body, {
+    subtree: true, childList: true, attributes: true, attributeFilter: ['class'],
+  });
+})();
 
 function _copyLineAgreementMsg(orderID, name, checkIn, checkOut) {
   var msg = '✅ 您的訂房已確認！\n\n' +
@@ -1767,6 +1808,11 @@ function loadOrders(timeoutId) {
       document.getElementById('content').style.display = 'block';
       filterOrders();
       renderBookingCalendar();
+      /* 房務日曆讀的是自己的 hkCache，而 hkCache 一旦載過就永遠不再重查。
+         訂單改了（取消、改日期、改狀態）卻沒清它，房務那邊就一直是舊的 ——
+         取消掉的客人還留在日曆上。訂單一重載就整個丟掉，下次切過去重查。 */
+      hkCache = {};
+      if (_hkInited) hkLoadAndRender();
       loadFinanceStats();
       loadRecommendationRecords();
       renderOverviewDashboard();

@@ -215,6 +215,19 @@
         -webkit-appearance: none;
         appearance: none;
       }
+      /* 數字欄位一聚焦就冒出瀏覽器內建的上下微調箭頭 —— 上面那行 appearance:none
+         管不到它（Chrome 要指名 ::-webkit-inner-spin-button），而 Tailwind preflight
+         還把它撐成 height:auto，更顯眼。年度總表那種 76px 的格子會被它吃掉一個字，
+         36000 看起來像 3600。金額一律用鍵盤打，箭頭沒有用處，全站關掉。 */
+      input[type="number"]::-webkit-inner-spin-button,
+      input[type="number"]::-webkit-outer-spin-button,
+      input[type="month"]::-webkit-inner-spin-button,
+      input[type="date"]::-webkit-inner-spin-button {
+        -webkit-appearance: none;
+        appearance: none;
+        margin: 0;
+      }
+      input[type="number"] { -moz-appearance: textfield; }
       input:not([type="checkbox"]):not([type="radio"]):focus,
       select:focus,
       textarea:focus {
@@ -1244,12 +1257,6 @@
         border-bottom: 1px solid #eae7e2; white-space: nowrap;
       }
       .fey-income { color: #3f6b4a; margin-left: 4px; font-size: 9px; }
-      .fey-fill {
-        display: block; margin-top: 3px; padding: 1px 5px; font-size: 9px;
-        color: #a8a29e; background: #fff; border: 1px solid #e7e3dd;
-        border-radius: 4px; cursor: pointer; letter-spacing: 0;
-      }
-      .fey-fill:hover { color: #6a5a45; border-color: #d6cfc4; }
       .fey-sticky { position: sticky; left: 0; z-index: 1; background: #fff; }
       .fey-th.fey-sticky { z-index: 3; background: #faf9f7 !important; }
       .fey-month { padding: 7px 12px 7px 10px; color: #57534e; }
@@ -1276,6 +1283,10 @@
       /* 聚焦的框線靠 .modal input:not(...):focus，那條才壓得過上面那個 !important */
       .fey-in:focus { outline: none; }
       .fey-in::placeholder { color: #d6d3d1; }
+      /* 自動帶入的固定支出：淡綠，和手打的淡黃分開。
+         擺在 .fey-dirty 前面 —— 兩條一樣具體又都 !important，寫後面的贏，
+         所以同一格被手打過之後顯示的是 .fey-dirty。 */
+      .fey-auto  { background: #f1f5f1 !important; }
       .fey-dirty { background: #fdfaf2 !important; }
       .fey-empty .fey-month { color: #c4c0ba; }
       .ledger-row[data-ledger-row]:hover { background: rgba(0,0,0,0.025); }
@@ -2908,7 +2919,7 @@
         </div>
         <p class="text-[11px] text-stone-400 mb-3 leading-relaxed">
           空白的格子代表<strong class="text-stone-500">還沒填</strong>，填 0 代表<strong class="text-stone-500">這個月沒有這筆</strong>。
-          每月固定的項目（房貸、信貸、通訊費…）可以用欄位上的「↓ 全年」一次灌完。
+          每月固定的項目（房貸、信貸、通訊費、平台月費、保險）會自動帶入到本月為止的空白格，<strong class="text-stone-500">底色較深的就是自動帶的</strong>，確認無誤再按儲存。
         </p>
         <div class="flex items-center gap-3 mb-3">
           <select id="feyYear" class="garamond text-sm !border !rounded-lg !px-3 !py-1.5 !bg-white"></select>
@@ -3220,10 +3231,10 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261225b"></script>
+    <script src="/notforyou/home/app.js?v=20261225c"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>
-    <script src="/notforyou/home/finance-year.js?v=20261225b"></script>
+    <script src="/notforyou/home/finance-year.js?v=20261225c"></script>
   </body>
 </html>
