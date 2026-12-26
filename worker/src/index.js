@@ -25,6 +25,7 @@ import { lineWebhook } from './routes/line.js';
 import {
   getPublicSettings, getAdminSettings, setAdminSettings,
   listClosures, addClosures, removeClosures,
+  getGuestView,
 } from './routes/siteSettings.js';
 import { sendEmail } from './lib/email.js';
 import {
@@ -342,6 +343,10 @@ export default {
           return c(await addClosures(request, env));
         if (path === '/api/admin/closures' && request.method === 'DELETE')
           return c(await removeClosures(request, env));
+
+        // 客人收到什麼 —— 把客人實際看到的資訊集中列出來，供隨時核對
+        if (path === '/api/admin/guest-view' && request.method === 'GET')
+          return c(await getGuestView(request, env));
 
         if (path === '/api/admin/finance' && request.method === 'GET')
           return c(await adminFinanceStats(request, env));

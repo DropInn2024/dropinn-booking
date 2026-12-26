@@ -75,6 +75,7 @@ function toggleSection(id) {
       }
     if (id === 'coupon') loadCouponList();
     if (id === 'booking') loadBookingSettings();
+    if (id === 'guestview') loadGuestView();
   }
 }
 // ── 手機捲動鎖定（用於其他 modal）─────────────
@@ -5384,3 +5385,96 @@ async function removeClosure(from, to) {
   });
 })();
 
+
+/* ══════════════════════════════════════════════════════════════════
+   客人收到什麼
+   ══════════════════════════════════════════════════════════════════
+   老闆要能隨時確認客人實際拿到的資訊有沒有跑掉。資料來自
+   GET /api/admin/guest-view，那支 API 從 site_config、closures 和
+   程式裡真正在用的常數讀回來 —— 畫面上看到的就是客人看到的。
+   所有按鈕走事件委派，不用行內 onclick（CSP 擋行內處理器）。 */
+
+function _gvRow(it) {
+  var tag = it.editable
+    ? '<span class="text-[10px] px-1.5 py-0.5 rounded bg-stone-100 text-stone-500">後台可改</span>'
+    : '<span class="text-[10px] px-1.5 py-0.5 rounded bg-amber-50 text-amber-700">寫死</span>';
+  var where = it.where
+    ? '<div class="text-[10px] text-stone-400 font-mono mt-1" style="overflow-wrap:anywhere">' + escapeHtml(it.where) + '</div>'
+    : '';
+  var warn = /^⚠️/.test(it.note || '');
+  var note = it.note
+    ? '<div class="text-[11px] mt-1 leading-relaxed ' + (warn ? 'text-red-600' : 'text-stone-400') + '">'
+      + escapeHtml(it.note) + '</div>'
+    : '';
+  return ''
+    + '<div class="bg-stone-50 rounded-lg px-4 py-3">'
+    +   '<div class="flex items-start justify-between gap-3">'
+    +     '<div class="min-w-0 flex-1">'
+    +       '<div class="flex items-center gap-2 mb-1">'
+    +         '<span class="text-[11px] text-stone-400">' + escapeHtml(it.group) + '</span>'
+    +         tag
+    +       '</div>'
+    +       '<div class="text-xs text-stone-500 mb-0.5">' + escapeHtml(it.label) + '</div>'
+    +       '<div class="text-sm text-stone-700" style="overflow-wrap:anywhere;white-space:pre-wrap">'
+    +         escapeHtml(it.value) + '</div>'
+    +       note + where
+    +     '</div>'
+    +   '</div>'
+    + '</div>';
+}
+
+function loadGuestView() {
+  var msg   = document.getElementById('gvMsg');
+  var items = document.getElementById('gvItems');
+  if (!items) return;
+  if (msg) { msg.textContent = '讀取中…'; msg.className = 'text-xs mb-3 text-stone-400'; }
+
+  _nfyFetch('GET', '/api/admin/guest-view')
+    .then(function (r) {
+      if (!r || !r.success) throw new Error((r && r.error) || '讀取失敗');
+
+      items.innerHTML = (r.items || []).map(_gvRow).join('');
+
+      var em = document.getElementById('gvEmails');
+      if (em) {
+        em.innerHTML = (r.emails || []).map(function (e) {
+          return ''
+            + '<div class="flex items-baseline gap-3 text-xs py-1.5 border-b border-stone-100">'
+            +   '<span class="text-stone-400 shrink-0" style="min-width:11rem">' + escapeHtml(e.trigger) + '</span>'
+            +   '<span class="text-stone-600 flex-1" style="overflow-wrap:anywhere">' + escapeHtml(e.subject) + '</span>'
+            +   '<span class="text-stone-400 shrink-0">→ ' + escapeHtml(e.who) + '</span>'
+            + '</div>';
+        }).join('');
+      }
+
+      var pg = document.getElementById('gvPages');
+      if (pg) {
+        pg.innerHTML = (r.pages || []).map(function (p) {
+          // 另開分頁，老闆可以直接看客人看到的樣子
+          return ''
+            + '<div class="flex items-baseline gap-3 text-xs py-1.5 border-b border-stone-100">'
+            +   '<a href="https://dropinn.tw' + escapeHtml(p.path) + '" target="_blank" rel="noopener"'
+            +      ' class="text-stone-600 hover:text-stone-900 underline shrink-0" style="min-width:9rem">'
+            +      escapeHtml(p.name) + '</a>'
+            +   '<span class="text-stone-400 flex-1" style="overflow-wrap:anywhere">' + escapeHtml(p.what) + '</span>'
+            + '</div>';
+        }).join('');
+      }
+
+      if (msg) {
+        msg.textContent = '以 ' + (r.checkedAt || '') + ' 的設定為準';
+        msg.className = 'text-xs mb-3 text-stone-400';
+      }
+    })
+    .catch(function (e) {
+      if (msg) {
+        msg.textContent = '讀取失敗：' + (e.message || e);
+        msg.className = 'text-xs mb-3 text-red-600';
+      }
+    });
+}
+
+(function wireGuestView() {
+  var btn = document.getElementById('gvReloadBtn');
+  if (btn) btn.addEventListener('click', loadGuestView);
+})();

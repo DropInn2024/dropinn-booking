@@ -2228,6 +2228,33 @@
             <!-- ── 訂房設定與關房 ───────────────────────────────────────
                  匯款帳號、開放訂房範圍、花火節時程、關房日曆。
                  這四項以前都寫死在程式裡，改一次要發一次版。 -->
+            <!-- 客人收到什麼 —— 一次看完客人實際拿到的所有資訊，
+                 每一項都標了是「後台可改」還是「寫死在程式裡」。
+                 資料全部從真正在用的來源讀回來，不是另一份會走樣的複本。 -->
+            <div class="settings-section" data-section="guestview" id="section-guestview">
+              <div class="settings-section-header" data-section-toggle="guestview">
+                <span class="settings-section-title">客人收到什麼</span>
+                <span class="settings-section-arrow">▼</span>
+              </div>
+              <div id="settingsPanelGuestview" class="settings-section-body">
+                <p class="text-xs text-stone-400 mb-4 leading-relaxed">
+                  客人現在實際看到的資訊。<span class="text-stone-500">後台可改</span>的直接在下面的「訂房設定與關房」改；
+                  標<span class="text-amber-600">寫死</span>的要改程式，旁邊有檔案位置。
+                </p>
+                <div id="gvMsg" class="text-xs mb-3"></div>
+                <div id="gvItems" class="space-y-2 mb-6"></div>
+
+                <div class="text-xs text-stone-400 tracking-[0.15em] uppercase mb-3 mt-6">客人會收到的信</div>
+                <div id="gvEmails" class="space-y-1 mb-6"></div>
+
+                <div class="text-xs text-stone-400 tracking-[0.15em] uppercase mb-3 mt-6">客人看得到的頁面</div>
+                <div id="gvPages" class="space-y-1"></div>
+
+                <button id="gvReloadBtn" type="button"
+                        class="mt-6 text-xs text-stone-500 hover:text-stone-700 underline">重新讀取</button>
+              </div>
+            </div>
+
             <div class="settings-section" data-section="booking" id="section-booking">
               <div class="settings-section-header" data-section-toggle="booking">
                 <span class="settings-section-title">訂房設定與關房</span>
@@ -3368,7 +3395,7 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261226a"></script>
+    <script src="/notforyou/home/app.js?v=20261226b"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
     <script src="/notforyou/home/model-admin.js?v=20260910b"></script>

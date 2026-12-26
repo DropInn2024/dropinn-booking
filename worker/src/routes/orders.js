@@ -93,6 +93,20 @@ export async function getOrder(_request, env, orderId) {
 
 /* ── PATCH /api/orders/:orderId ─────────────────────────────────
    只接受白名單欄位的部份更新。 */
+/* cancelMailSent 自己長出來 —— 部署只推 Worker，不跑 migrations，
+   所以新欄位必須在程式裡自備。SQLite 沒有 ADD COLUMN IF NOT EXISTS，
+   只能試著加、已存在就吞掉錯誤。成功與否都只試一次。 */
+let _mailFlagsReady = false;
+async function ensureMailFlags(env) {
+  if (_mailFlagsReady) return;
+  _mailFlagsReady = true;
+  try {
+    await env.DB.exec('ALTER TABLE orders ADD COLUMN cancelMailSent INTEGER NOT NULL DEFAULT 0');
+  } catch (e) {
+    // 已經有這個欄位就是正常狀況，不是錯誤
+  }
+}
+
 export async function updateOrder(request, env, orderId, user, ctx) {
   if (!orderId) return json({ success: false, error: '缺少 orderId' }, 400);
 
@@ -130,8 +144,11 @@ export async function updateOrder(request, env, orderId, user, ctx) {
   }
 
   // 確認訂單存在（並取金額現值，供尾款導出）
+  await ensureMailFlags(env);
   const exists = await env.DB.prepare(
-    `SELECT orderID, totalPrice, paidDeposit FROM orders WHERE orderID = ?`
+    `SELECT orderID, totalPrice, paidDeposit, checkIn, checkOut, status,
+            emailSent, cancelMailSent, postStayThankYouSent
+       FROM orders WHERE orderID = ?`
   ).bind(orderId).first();
   if (!exists) return json({ success: false, error: '找不到訂單' }, 404);
 
@@ -158,6 +175,39 @@ export async function updateOrder(request, env, orderId, user, ctx) {
     sets.push(`postStayThankYouSent = 1`);
   }
 
+  /* 日期一改，之前寄出的信就全部過期了 —— 確認信寫的是舊日期、入住提醒會在
+     錯的那天寄、旅遊手冊與感謝信的時機也跟著跑掉。所以只要 checkIn 或 checkOut
+     真的變了，就把跟日期綁定的旗標清掉，讓該寄的重寄一次。
+     pendingWarningSent 不清：它算的是「建立後幾小時沒付訂」，與住宿日期無關。
+     cancelMailSent 也不清：取消信跟日期沒關係，改日期不該再寄一次取消信。 */
+  const newIn  = Object.prototype.hasOwnProperty.call(body, 'checkIn')  ? String(body.checkIn  || '') : null;
+  const newOut = Object.prototype.hasOwnProperty.call(body, 'checkOut') ? String(body.checkOut || '') : null;
+  const datesChanged =
+    (newIn  !== null && newIn  !== String(exists.checkIn  || '')) ||
+    (newOut !== null && newOut !== String(exists.checkOut || ''));
+  /* 這封信到底該不該寄 —— 用「改之前」的旗標判斷，並在同一次 UPDATE 寫回去，
+     避免寄完才寫、中途失敗就漏記，下次又重寄。 */
+  const confirmAlreadySent = !datesChanged && Number(exists.emailSent) === 1;
+  const cancelAlreadySent  = Number(exists.cancelMailSent) === 1;
+  const thanksAlreadySent  = !datesChanged && Number(exists.postStayThankYouSent) === 1;
+  const willSendConfirm = body.status === '已付訂' && !confirmAlreadySent;
+  const willSendCancel  = body.status === '取消'   && !cancelAlreadySent;
+
+  /* 一個欄位只能在同一句 UPDATE 裡出現一次。日期改了要把旗標清成 0，但這一輪
+     又要寄信的那幾封得同時標成 1 —— 兩邊都 push 就會變成
+     SET emailSent = 0, ..., emailSent = 1，靠 SQLite「取最後一個」才剛好對。
+     不靠那個行為，這裡直接算出每個旗標的最終值再寫一次。 */
+  const flagFinal = {};
+  if (datesChanged) {
+    flagFinal.emailSent = 0;
+    flagFinal.checkInReminderSent = 0;
+    flagFinal.travelGuideSent = 0;
+    flagFinal.postStayThankYouSent = 0;
+  }
+  if (willSendConfirm) flagFinal.emailSent = 1;
+  if (willSendCancel)  flagFinal.cancelMailSent = 1;
+  for (const [col, v] of Object.entries(flagFinal)) sets.push(col + ' = ' + v);
+
   if (!sets.length) return json({ success: false, error: '無可更新欄位' }, 400);
 
   // 一律更新 lastUpdated / updatedBy
@@ -180,8 +230,13 @@ export async function updateOrder(request, env, orderId, user, ctx) {
       .catch((e) => console.error('[orders] 連動取消租車失敗:', e));
   }
 
-  // ── 狀態變更時寄信 ──────────────────────────────────────────
+  /* ── 狀態變更時寄信 ───────────────────────────────────────────
+     寄過就不再寄。以前這裡沒有任何旗標：在後台把狀態點成「已付訂」會寄確認信，
+     不小心切走再切回來就再寄一次；取消也一樣。客人會連收好幾封一模一樣的信。
+     規則：每種信一輩子只寄一次，除非住宿日期被改過（上面會把旗標清掉）。
+     datesChanged 時即使狀態沒變也要補寄，因為客人手上那封寫的是舊日期。 */
   const newStatus = body.status;
+  const statusChanged = newStatus && newStatus !== String(exists.status || '');
   if (newStatus === '已付訂' || newStatus === '取消' || newStatus === '完成') {
     const updated = await env.DB.prepare(
       `SELECT * FROM orders WHERE orderID = ?`
@@ -193,7 +248,7 @@ export async function updateOrder(request, env, orderId, user, ctx) {
       // Worker 會中止未 await 的寄信 → 確認信/退款通知會無聲掉信。
       const tasks = [];
 
-      if (newStatus === '已付訂') {
+      if (willSendConfirm) {
         // 客人：正式確認信
         if (updated.email) {
           tasks.push(sendEmail(env, {
@@ -210,7 +265,7 @@ export async function updateOrder(request, env, orderId, user, ctx) {
             html: adminStatusNotifyHtml(updated, '已付訂'),
           }).catch((e) => console.error('[orders/email] 管理員已付訂通知失敗:', e)));
         }
-      } else if (newStatus === '取消') {
+      } else if (willSendCancel) {
         const hasDeposit = Number(updated.paidDeposit) > 0;
         // 客人：取消通知
         if (updated.email) {
@@ -230,8 +285,9 @@ export async function updateOrder(request, env, orderId, user, ctx) {
             html: adminStatusNotifyHtml(updated, '取消'),
           }).catch((e) => console.error('[orders/email] 管理員取消通知失敗:', e)));
         }
-      } else {
+      } else if (newStatus === '完成' && !thanksAlreadySent) {
         // 完成 → 退房感謝信（只寄客人，每日 Cron 的批次版本才是主要管道）
+        // 旗標在上面 completing 區塊寫 1，這裡只負責「已經是 1 就別再寄」。
         if (updated.email) {
           tasks.push(sendEmail(env, {
             to: updated.email,

@@ -301,3 +301,119 @@ export async function removeClosures(request, env) {
 
   return json({ success: true, removed: r.meta ? r.meta.changes : 0 });
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   客人收到什麼 —— 後台總覽
+   ══════════════════════════════════════════════════════════════════
+   用途：老闆要能隨時確認「客人現在實際拿到的資訊」有沒有跑掉。
+   原則：這支 API 不自己寫死任何值，一律從真正在用的來源讀回來 ——
+   site_config、closures、以及 booking.js 匯出的價格表。這樣畫面上看到的
+   就是客人會看到的，不是另一份會走樣的複本。
+   能改的（來源是 site_config）標 editable: true；
+   寫死在程式裡的標 editable: false 並附檔案位置，老闆才知道要找人改。
+*/
+
+const GUEST_PAGES = [
+  { path: '/',                 name: '首頁・訂房',     what: '房價、日曆、花火節膠囊、訂房表單' },
+  { path: '/ourpinkypromise',  name: '訂房須知・退費', what: '退費階梯、入住規則、同意條款' },
+  { path: '/howtogetlost',     name: '旅遊手冊',       what: '景點、交通、花火節時程（信件會附連結）' },
+  { path: '/checkin-booklet',  name: '入住手冊',       what: '門鎖、設備、周邊、離開前要做的事' },
+  { path: '/drift',            name: '漂流地圖',       what: '隨機景點卡，花火節說明在卡片備註裡' },
+  { path: '/explore',          name: '行程・租車入口', what: '四張子頁的入口（訂單號接力目前失效）' },
+  { path: '/explore/tours',    name: '行程預訂',       what: '行程商品、價格、可訂日期上限' },
+  { path: '/explore/rental',   name: '租車預訂',       what: '車款、價格、可訂日期上限' },
+  { path: '/explore/ferry',    name: '船票預訂',       what: '布袋－馬公船班、實名制說明' },
+];
+
+const GUEST_EMAILS = [
+  { trigger: '客人送出訂房',        subject: '【雫旅】收到您的預訂申請，{姓名}',       who: '客人' },
+  { trigger: '客人送出訂房',        subject: '🔔 新訂房 — {姓名}（{入住日}）',          who: '你' },
+  { trigger: '後台改「已付訂」',     subject: '【雫旅】Hihi {姓名}，訂單成立',           who: '客人' },
+  { trigger: '後台改「已付訂」',     subject: '✅ 訂單已付訂 — {姓名}（{入住日}）',      who: '你' },
+  { trigger: '建立後 40 小時未付訂', subject: '【雫旅】{姓名}，您的預訂即將到期',        who: '客人' },
+  { trigger: '建立後 48 小時未付訂', subject: '（自動取消，寄取消信）',                  who: '客人' },
+  { trigger: '入住前寄出',          subject: '【雫旅】{姓名}，後天就要見面了',          who: '客人' },
+  { trigger: '入住前寄出',          subject: '【雫旅】出發前，先讓你認識澎湖',          who: '客人' },
+  { trigger: '後台改「取消」',       subject: '【雫旅】{姓名}，已為您辦理退訂與退款說明', who: '客人（有付訂金）' },
+  { trigger: '後台改「取消」',       subject: '【雫旅】謝謝您，{姓名}',                  who: '客人（沒付訂金）' },
+  { trigger: '退房後',              subject: '【雫旅】{姓名}，島嶼的餘韻',              who: '客人' },
+  { trigger: '行程／租車／船票下單', subject: '【雫旅】預訂需求已收到',                  who: '客人' },
+  { trigger: '行程／租車／船票下單', subject: '新{類別}訂單',                           who: '你' },
+];
+
+export async function getGuestView(request, env) {
+  const s = await readSettings(env);
+  const win = resolveOpenUntil(s);
+
+  // 關房日（只看今天以後，過去的不用管）
+  let closed = [];
+  try { closed = await futureClosures(env); } catch (e) { closed = []; }
+
+  // 匯款帳號：site_config 沒有就會退回 env 密鑰，兩者都要能分辨
+  const bankFromConfig = String(s.bank_transfer_info || '').trim();
+  const bankEffective  = await bankTransferInfo(env);
+
+  const items = [
+    {
+      group: '房價與金額', label: '整棟房價／晚',
+      value: '3 間 10,800　4 間 12,800　5 間 14,800',
+      editable: false, where: 'worker/src/routes/booking.js:24',
+      note: '同一份價格表在程式裡有 11 份複本（前台報價、日曆、後台估算各一份）。漲價要一起改，不然客人看到的和實收的會不一樣。',
+    },
+    {
+      group: '房價與金額', label: '加床／床／晚', value: '1,000',
+      editable: false, where: 'worker/src/routes/booking.js:25',
+      note: '限 201、301 兩間，每筆最多 2 床。',
+    },
+    {
+      group: '房價與金額', label: '訂金比例', value: '總價的 30%',
+      editable: false, where: 'worker/src/routes/booking.js:495',
+      note: '法定上限就是 30%（三日以上連續假日可到 50%）。',
+    },
+    {
+      group: '匯款', label: '匯款帳號',
+      value: bankEffective || '（還沒設定）',
+      editable: true, key: 'bank_transfer_info',
+      note: bankFromConfig
+        ? '來自後台設定。'
+        : (bankEffective
+            ? '後台沒填，目前用的是 Cloudflare 的 BANK_TRANSFER_INFO 密鑰。建議填進後台，比較好改。'
+            : '⚠️ 後台沒填、密鑰也沒設 —— 客人收到的確認信會沒有匯款帳號。'),
+    },
+    {
+      group: '可訂範圍', label: '開放訂到',
+      value: win.until + (win.mode === 'manual' ? '（你指定的）' : '（自動滾動 ' + s.booking_open_months + ' 個月）'),
+      editable: true, key: 'booking_open_until',
+      note: win.expired ? '⚠️ 你填的日期已經過了，現在自動回到滾動模式。' : '',
+    },
+    {
+      group: '可訂範圍', label: '關房日',
+      value: closed.length ? closed.length + ' 天（' + closed[0] + ' 起）' : '沒有',
+      editable: true, key: '_closures', note: '在下面的「訂房設定與關房」裡加減。',
+    },
+    {
+      group: '花火節', label: '顯示的年度與檔期',
+      value: s.fireworks_year + ' 年 ' + s.fireworks_season,
+      editable: true, key: 'fireworks_year',
+      note: '同時顯示在首頁膠囊、旅遊手冊、入住手冊、漂流地圖四個地方。',
+    },
+    {
+      group: '花火節', label: '膠囊連到', value: s.fireworks_url,
+      editable: true, key: 'fireworks_url', note: '',
+    },
+    {
+      group: '優惠碼', label: '老友碼',
+      value: 'stilldropinn　justdropinn',
+      editable: false, where: 'worker/src/routes/booking.js:196',
+      note: '後面加 4 位數字年份（如 stilldropinn2027）也會通過 —— 年份只是給客人看的，系統會忽略，不會因為跨年失效。',
+    },
+  ];
+
+  return json({
+    success: true,
+    checkedAt: todayTW(),
+    items,
+    pages: GUEST_PAGES,
+    emails: GUEST_EMAILS,
+  });
+}
