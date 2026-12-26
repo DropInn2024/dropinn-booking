@@ -2,70 +2,74 @@
 <html lang="zh-TW">
   <head>
     <meta charset="UTF-8" />
-    <title>雫旅 Drop Inn</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>找不到這一頁｜雫旅 Drop Inn</title>
+    <meta name="robots" content="noindex" />
     <link rel="icon" href="/icons/icon-192.png" sizes="192x192" />
     <link rel="icon" href="/icons/icon-512.png" sizes="512x512" />
     <link rel="apple-touch-icon" href="/icons/icon-180.png" />
-    <script>
-      var p = window.location.pathname || '/';
-      if (p.length > 1 && p.endsWith('/')) p = p.slice(0, -1);
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+    <link
+      href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:wght@300;400&family=Noto+Serif+TC:wght@300;400&display=swap"
+      rel="stylesheet"
+    />
+    <!--
+      這一頁以前放的是一大段行內 <script>，想用 JS 把舊網址導到新網址。
+      它從來沒有執行過：CSP 的 script-src 沒有 'unsafe-inline'，瀏覽器
+      直接擋掉（Console 會寫 "Executing inline script violates..."）。
+      而且裡面的 return 寫在頂層，在真正的 <script> 裡是 SyntaxError。
 
-      // 舊路由相容
-      if (p === '/admin') {
-        window.location.replace('/notforyou');
-        return;
-      }
-      if (p === '/housekeeping') {
-        window.location.replace('/restoretheblank.html');
-        return;
-      }
+      結果就是客人打錯網址時，看到一頁寫著「正在導向…」卻永遠不會動。
 
-      // 新語意化路由
-      if (p === '/notforyou') {
-        window.location.replace('/notforyou-login.html');
-        return;
-      }
-      if (p === '/notforyou/home') {
-        window.location.replace('/notforyou.html');
-        return;
-      }
-      if (p === '/restoretheblank') {
-        window.location.replace('/restoretheblank.html');
-        return;
-      }
-      if (p === '/untilnexttime') {
-        window.location.replace('/untilnexttime.html');
-        return;
-      }
-      // 無伺服器 rewrite 時須指向實體檔，否則會與 /ourpinkypromise 互撞 404。正式站以 _redirects 為主，網址仍為 /ourpinkypromise。
-      if (p === '/ourpinkypromise' || p === '/ourpinkypromise/') {
-        window.location.replace('/ourpinkypromise/index.html');
-        return;
-      }
-      if (p === '/howtogetlost' || p === '/howtogetlost/') {
-        window.location.replace('/howtogetlost/index.html');
-        return;
-      }
-      if (p === '/handshake') {
-        window.location.replace('/handshake/index.html');
-        return;
-      }
-      if (p === '/handshake/login') {
-        window.location.replace('/handshake/login/index.html');
-        return;
-      }
-      if (p === '/handshake/dashboard') {
-        window.location.replace('/handshake/dashboard/index.html');
-        return;
-      }
+      那些跳轉本來就不需要 JS —— _redirects 已經全部接走了
+      （/ourpinkypromise、/howtogetlost、/handshake/*、/notforyou、
+      /notforyou/home 都有 200 rewrite）。它指的 notforyou-login.html
+      和 notforyou.html 甚至已經不存在。所以整段刪掉，改成一頁真正的 404。
 
-      // 其他 404 導回首頁
-      window.location.replace('/website/index.html');
-    </script>
+      要再加舊網址相容，請加在 _redirects，不要加行內 script。
+    -->
+    <style>
+      :root { --ink:#3d3835; --muted:#8a817a; --bg:#faf8f5; --line:#e6e0d8; }
+      * { box-sizing: border-box; }
+      body {
+        margin:0; min-height:100vh; display:flex; align-items:center;
+        justify-content:center; background:var(--bg); color:var(--ink);
+        font-family:'Noto Serif TC',serif; padding:2rem;
+      }
+      .wrap { max-width:30rem; text-align:center; }
+      .num {
+        font-family:'Cormorant Garamond',serif; font-size:5rem;
+        font-weight:300; line-height:1; color:var(--muted); margin:0 0 .5rem;
+      }
+      h1 { font-size:1.25rem; font-weight:400; margin:0 0 .75rem; }
+      p { color:var(--muted); font-size:.9rem; line-height:1.9; margin:0 0 2rem; }
+      .links { display:flex; gap:.75rem; justify-content:center; flex-wrap:wrap; }
+      a {
+        display:inline-block; padding:.6rem 1.4rem; border:1px solid var(--line);
+        border-radius:999px; color:var(--ink); text-decoration:none;
+        font-size:.85rem; background:#fff; transition:border-color .2s;
+      }
+      a:hover { border-color:var(--muted); }
+      .line { margin:2rem auto 0; width:2rem; border-top:1px solid var(--line); }
+      .note { font-size:.75rem; color:var(--muted); margin-top:1.5rem; }
+    </style>
   </head>
   <body>
-    <p>
-      正在導向… 若未自動跳轉，請點 <a href="/">首頁</a>。
-    </p>
+    <div class="wrap">
+      <p class="num">404</p>
+      <h1>找不到這一頁</h1>
+      <p>
+        網址可能打錯了，或這一頁已經搬家。<br />
+        從首頁找，應該都還在。
+      </p>
+      <div class="links">
+        <a href="/">回首頁</a>
+        <a href="/explore/">澎湖行程</a>
+        <a href="/ourpinkypromise/">訂房須知</a>
+      </div>
+      <div class="line"></div>
+      <p class="note">找不到想找的東西，加 LINE @dropinn 問我們。</p>
+    </div>
   </body>
 </html>

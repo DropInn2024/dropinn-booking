@@ -11,7 +11,9 @@
     "export:gemini": "bash scripts/export-gemini-review.sh",
     "audit:fields": "node scripts/audit/field-mapping.mjs",
     "audit:dups": "node scripts/audit/duplicates.mjs",
-    "check:hk": "npx -y wrangler@4.135.0 d1 execute dropinn-db --config worker/wrangler.toml --remote --file scripts/check-housekeeping.sql"
+    "check:hk": "npx -y wrangler@4.135.0 d1 execute dropinn-db --config worker/wrangler.toml --remote --file scripts/check-housekeeping.sql",
+    "dev": "node scripts/dev-start.mjs",
+    "dev:fresh": "node scripts/dev-start.mjs --fresh"
   },
   "keywords": [],
   "author": "",
