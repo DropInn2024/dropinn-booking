@@ -83,6 +83,11 @@
       }
     }
 
+    // 版權年份。寫死的話每年一月都會過期，而且沒人會注意到頁尾。
+    var yrs = document.querySelectorAll('[data-year]');
+    var y = String(new Date(Date.now() + 8 * 3600 * 1000).getUTCFullYear());
+    for (var k = 0; k < yrs.length; k++) yrs[k].textContent = y;
+
     // 讓晚載入的程式（例如 drift/app.js）知道設定到了
     try {
       document.dispatchEvent(new CustomEvent('site-settings', { detail: settings }));

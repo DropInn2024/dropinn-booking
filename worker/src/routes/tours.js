@@ -300,6 +300,7 @@ export async function createTourOrder(request, env, ctx) {
   const vc = await vendorContactOf(env, headCar.vendor);
   sendTourEmails(env, ctx, {
     orderId: id, kindLabel: '租車', productName: headCar.name,
+    cancelPolicy: CANCEL_POLICY,
     segments: segOut, bookingOrderID: linkedBooking || '',
     depart: body.depart || '', backflight: body.backflight || '',
     vendorName: headCar.vendor, vendorPhone: vc ? vc.phone : '', vendorNote: vc ? vc.note : '',
@@ -367,8 +368,12 @@ export async function createTourBookingOrder(request, env, ctx) {
   sendTourEmails(env, ctx, {
     orderId: id, kindLabel: '行程', productName: product.name,
     date: body.date || '', session: body.session || '', peopleText: peopleText(c),
+    // bookingOrderID 一定要帶 —— 資料表存了，信裡沒帶的話管理員信會印
+    // 「訂房單號：無（獨立訂單）」，等於對自己說謊，對不回是哪組客人。
+    bookingOrderID: linkedBooking || '',
     total: sell, contactName, contactPhone, email: (body.email || '').trim(),
     notice: noticeOf(product),
+    cancelPolicy: CANCEL_POLICY,
   });
 
   return json({ success: true, orderId: id, sellAmount: sell, linkedBooking: !!linkedBooking });
@@ -471,7 +476,9 @@ export async function createCartOrder(request, env, ctx) {
   sendTourEmails(env, ctx, {
     orderId: groupId, kindLabel: '行程', productName: `${names[0]}${names.length > 1 ? ` 等 ${names.length} 項` : ''}`,
     date: '', session: '', peopleText: `${out.length} 個行程`,
+    bookingOrderID: linkedBooking || '',
     total, contactName, contactPhone, email, notice: noticeOf(rows[0].p),
+    cancelPolicy: CANCEL_POLICY,
   });
 
   return json({ success: true, groupId, orders: out, total });
@@ -554,7 +561,9 @@ export async function createFerryOrder(request, env, ctx) {
   sendTourEmails(env, ctx, {
     orderId: id, kindLabel: '船票', productName: `布袋－馬公 ${body.tripType === 'round' ? '來回' : '單程'}`,
     date: ferryDate, session: '', peopleText: peopleText(body.counts || {}),
+    bookingOrderID: linkedBooking || '',
     total: sell, contactName, contactPhone, email: (body.email || '').trim(),
+    cancelPolicy: CANCEL_POLICY,
     notice: '・領票：請提前 40 分鐘到船公司櫃檯、出示身分證領票（布袋船為現場紙本票，無電子票）\n・實名制：每位旅客需身分證＋生日（半票／嬰兒可填健保卡號或生日）\n・暈船：會暈船請自備暈船藥，依船公司指示登船\n・取消：出發前一天 12:00 後取消恕不退費；停航可全額退或改期\n・接駁：上車時間地點以出發前通知為準',
   });
 

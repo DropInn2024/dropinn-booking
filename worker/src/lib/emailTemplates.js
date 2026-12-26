@@ -718,8 +718,12 @@ export function tourOrderPendingHtml(order) {
            style="display:inline-block;background:#06C755;color:#ffffff;text-decoration:none;padding:12px 30px;border-radius:8px;font-weight:500;">加入 LINE：@dropinn</a>
       </div>
     </div>
-    ${order.notice ? `<div class="notice"><strong>行程須知</strong><br><br>${String(order.notice).replace(/[<>]/g, '').replace(/\n/g, '<br>')}</div>`
-      : (order.cancelPolicy ? `<div class="notice"><strong>取消說明</strong><br>${order.cancelPolicy}</div>` : '')}
+    ${order.notice ? `<div class="notice"><strong>行程須知</strong><br><br>${String(order.notice).replace(/[<>]/g, '').replace(/\n/g, '<br>')}</div>` : ''}
+    ${/* 取消說明和行程須知原本是二選一（notice ? A : cancelPolicy ? B : ''），
+         而四個下單呼叫處全都有給 notice，所以取消說明從來沒出現過。
+         下單這一刻正是客人要掏錢的時候，取消規則該看得到 ——
+         「訂單成立」那封信本來就是兩塊分開顯示，這裡跟它一致。 */''}
+    ${order.cancelPolicy ? `<div class="notice"><strong>如需取消</strong><br><br>${String(order.cancelPolicy).replace(/[<>]/g, '').replace(/\n/g, '<br>')}</div>` : ''}
   `);
 }
 
