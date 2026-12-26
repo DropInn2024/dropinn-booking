@@ -145,6 +145,26 @@ export async function updateOrder(request, env, orderId, user, ctx) {
   }
 
   // 確認訂單存在（並取金額現值，供尾款導出）
+  /* 改單時也要擋日期顛倒。後台「建立」訂單有擋（notforyouAdmin.js
+     「退房日需晚於入住日」），但「修改」這條路完全沒有 —— 手滑把退房
+     改到入住之前，晚數會變成 0 或負數，房務費、營收、尾款全部跟著錯，
+     而且不會有任何錯誤訊息。 */
+  if (Object.prototype.hasOwnProperty.call(body, 'checkIn') ||
+      Object.prototype.hasOwnProperty.call(body, 'checkOut')) {
+    const ci = String(body.checkIn  ?? '').slice(0, 10);
+    const co = String(body.checkOut ?? '').slice(0, 10);
+    const cur = await env.DB.prepare('SELECT checkIn, checkOut FROM orders WHERE orderID = ?')
+      .bind(orderId).first();
+    const finalIn  = /^\d{4}-\d{2}-\d{2}$/.test(ci) ? ci : String(cur?.checkIn  || '');
+    const finalOut = /^\d{4}-\d{2}-\d{2}$/.test(co) ? co : String(cur?.checkOut || '');
+    if (!finalIn || !finalOut) {
+      return json({ success: false, error: '日期格式錯誤' }, 400);
+    }
+    if (finalOut <= finalIn) {
+      return json({ success: false, error: '退房日需晚於入住日' }, 400);
+    }
+  }
+
   await ensureMailFlags(env);
   const exists = await env.DB.prepare(
     `SELECT orderID, totalPrice, paidDeposit, checkIn, checkOut, status,

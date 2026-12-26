@@ -403,6 +403,10 @@ export async function createBooking(request, env, ctx) {
   const complimentaryNote = '';
 
   // 寫入 orders 表（對齊 0001_init.sql 完整 schema）
+  /* 鎖已經寫進去了，訂單還沒。這中間若 INSERT 失敗（欄位型別、磁碟、
+     任何原因），鎖會留下來變成孤兒 —— 那幾天從此客人訂不到，日曆顯示
+     「已訂」卻查無訂單，完全看不出原因。所以包 try，失敗就把鎖收回去。 */
+  try {
   await env.DB.prepare(`
     INSERT INTO orders (
       orderID, name, phone, email,
@@ -440,6 +444,14 @@ export async function createBooking(request, env, ctx) {
     new Date().toISOString(), 'web',
     new Date().toISOString()
   ).run();
+  } catch (e) {
+    // 訂單沒建成，鎖就不能留 —— 否則那幾天永遠訂不到而且查無訂單。
+    await env.DB.prepare(`DELETE FROM booking_locks WHERE orderID = ?`)
+      .bind(orderID).run()
+      .catch((e2) => console.error('[booking] 回收孤兒鎖失敗', orderID, e2));
+    console.error('[booking] 建單失敗，已回收鎖', orderID, e);
+    return json({ success: false, error: '訂單建立失敗，請再試一次或加 LINE @dropinn' }, 500);
+  }
 
   // #3：優惠碼用量在「建單成功後」才扣（前面鎖衝突/驗證失敗就不會虛耗限量券）
   if (couponToConsume) {

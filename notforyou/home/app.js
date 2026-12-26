@@ -5676,3 +5676,79 @@ function runSelfCheck() {
     }
   });
 })();
+
+/* ── 資料修復 ────────────────────────────────────────────────────
+   一律先預覽再執行。預覽按鈕不改任何東西，看完確定了才會出現
+   「執行修復」。只修正確答案唯一的兩種（孤兒鎖、尾款重算），
+   需要判斷的（總價空白、日期顛倒）只列出來讓老闆自己改。 */
+var _rpFound = 0;
+
+function _rpRender(r) {
+  var out = document.getElementById('rpOut');
+  var parts = [];
+
+  var lock = r['孤兒鎖'] || {};
+  var bal  = r['尾款對不上'] || {};
+  var man  = r['要你自己改的'] || [];
+
+  if (lock.筆數) {
+    parts.push('<div class="mb-3"><strong class="text-stone-700">孤兒鎖 ' + lock.筆數 + ' 筆</strong>'
+      + '<div class="text-[10px] text-stone-400 mb-1">訂單已取消或不存在，日期卻還被卡住 —— 客人訂不到</div>'
+      + '<div class="font-mono text-[10px]">' + lock.明細.map(escapeHtml).join('<br>') + '</div></div>');
+  }
+  if (bal.筆數) {
+    parts.push('<div class="mb-3"><strong class="text-stone-700">尾款對不上 ' + bal.筆數 + ' 筆</strong>'
+      + '<div class="text-[10px] text-stone-400 mb-1">尾款 ≠ 總價 − 訂金，會讓你誤判收了沒</div>'
+      + '<div class="font-mono text-[10px]">' + bal.明細.map(escapeHtml).join('<br>') + '</div></div>');
+  }
+  if (man.length) {
+    parts.push('<div class="mb-1"><strong class="text-amber-700">要你自己改 ' + man.length + ' 筆</strong>'
+      + '<div class="text-[10px] text-stone-400 mb-1">正確答案只有你知道，系統不會亂猜。請到訂單頁手動修正</div>'
+      + '<div class="font-mono text-[10px]">' + man.map(escapeHtml).join('<br>') + '</div></div>');
+  }
+
+  _rpFound = (lock.筆數 || 0) + (bal.筆數 || 0);
+  if (!parts.length) {
+    out.innerHTML = '<span class="text-stone-500">沒有發現問題，帳是乾淨的。</span>';
+  } else {
+    out.innerHTML = parts.join('');
+  }
+  out.classList.remove('hidden');
+  document.getElementById('rpApplyBtn').classList.toggle('hidden', _rpFound === 0);
+}
+
+function runRepair(apply) {
+  var msg = document.getElementById('rpMsg');
+  msg.textContent = apply ? '修復中…' : '檢查中…';
+  msg.className = 'text-xs text-stone-400 self-center';
+
+  _nfyFetch('POST', '/api/admin/repair' + (apply ? '?apply=1' : ''))
+    .then(function (r) {
+      if (!r || !r.success) throw new Error((r && r.error) || '失敗');
+      _rpRender(r);
+      if (apply) {
+        var d = r['已修復'] || {};
+        msg.textContent = '已修復：刪掉 ' + (d['刪掉的鎖'] || 0) + ' 個鎖、重算 '
+                        + (d['重算的尾款'] || 0) + ' 筆尾款';
+        msg.className = 'text-xs text-stone-600 self-center';
+        document.getElementById('rpApplyBtn').classList.add('hidden');
+      } else {
+        msg.textContent = _rpFound ? '確認上面的內容後再按「執行修復」' : '沒有需要修復的';
+        msg.className = 'text-xs text-stone-400 self-center';
+      }
+    })
+    .catch(function (e) {
+      msg.textContent = '失敗：' + (e.message || e);
+      msg.className = 'text-xs text-red-600 self-center';
+    });
+}
+
+(function wireRepair() {
+  var pv = document.getElementById('rpPreviewBtn');
+  if (pv) pv.addEventListener('click', function () { runRepair(false); });
+  var ap = document.getElementById('rpApplyBtn');
+  if (ap) ap.addEventListener('click', function () {
+    if (!confirm('確定要修復嗎？\n\n會刪掉孤兒鎖、重算尾款（總價 − 訂金）。\n需要你判斷的項目不會動。')) return;
+    runRepair(true);
+  });
+})();

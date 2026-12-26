@@ -27,6 +27,7 @@ import {
   listClosures, addClosures, removeClosures,
   getGuestView,
   getSelfCheck,
+  repairData,
   stayRules,
 } from './routes/siteSettings.js';
 import { sendEmail } from './lib/email.js';
@@ -353,6 +354,10 @@ export default {
         // 系統自我檢查（唯讀，不含個資）—— 老闆可整段複製給人診斷
         if (path === '/api/admin/selfcheck' && request.method === 'GET')
           return c(await getSelfCheck(request, env));
+
+        // 資料修復。不帶 ?apply=1 只預覽，不改任何東西。
+        if (path === '/api/admin/repair' && request.method === 'POST')
+          return c(await repairData(request, env));
 
         if (path === '/api/admin/finance' && request.method === 'GET')
           return c(await adminFinanceStats(request, env));

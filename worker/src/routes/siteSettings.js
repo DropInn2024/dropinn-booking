@@ -682,3 +682,94 @@ export async function getSelfCheck(request, env) {
     關房日: closures && (closures.n !== undefined ? closures.n : closures),
   });
 }
+
+/* ══════════════════════════════════════════════════════════════════
+   資料修復
+   ══════════════════════════════════════════════════════════════════
+   只修「正確答案唯一」的兩種問題：
+
+     孤兒鎖      訂單已取消或不存在，鎖卻留著 → 那幾天永遠訂不到。
+                 正確做法只有一個：把鎖刪掉。
+     尾款對不上  尾款 ≠ 總價 − 訂金 → 重算。公式是確定的。
+
+   刻意「不」自動修的：
+     總價是空的  正確金額是多少只有老闆知道，系統猜不出來
+     日期顛倒    哪一邊填錯了也只有老闆知道
+   這兩種只列出來，讓老闆自己到訂單頁改。亂猜會讓帳更糟。
+
+   一律先 dry run：不帶 apply 就只回報「會動到什麼」，不改任何東西。
+*/
+export async function repairData(request, env) {
+  const url = new URL(request.url);
+  const apply = url.searchParams.get('apply') === '1';
+
+  // ── 孤兒鎖 ──
+  const orphans = await env.DB.prepare(`
+    SELECT l.date, l.orderID
+      FROM booking_locks l
+     WHERE NOT EXISTS (
+       SELECT 1 FROM orders o
+        WHERE o.orderID = l.orderID AND o.status != '取消'
+     )
+     ORDER BY l.date
+     LIMIT 500
+  `).all();
+  const orphanRows = orphans.results || [];
+
+  // ── 尾款對不上（完成的單不算，它的尾款本來就被歸零）──
+  const bad = await env.DB.prepare(`
+    SELECT orderID, totalPrice, paidDeposit, remainingBalance,
+           MAX(0, totalPrice - paidDeposit) AS shouldBe
+      FROM orders
+     WHERE status != '完成'
+       AND totalPrice IS NOT NULL
+       AND remainingBalance != MAX(0, totalPrice - paidDeposit)
+     ORDER BY orderID
+     LIMIT 500
+  `).all();
+  const badRows = bad.results || [];
+
+  // ── 只回報、不自動修 ──
+  const manual = await env.DB.prepare(`
+    SELECT orderID, checkIn, checkOut, totalPrice, status,
+           CASE WHEN totalPrice IS NULL THEN '總價是空的'
+                ELSE '退房日不晚於入住日' END AS 問題
+      FROM orders
+     WHERE totalPrice IS NULL OR checkOut <= checkIn
+     ORDER BY orderID
+     LIMIT 200
+  `).all();
+
+  let done = { 刪掉的鎖: 0, 重算的尾款: 0 };
+  if (apply) {
+    for (const r of orphanRows) {
+      await env.DB.prepare('DELETE FROM booking_locks WHERE date = ? AND orderID = ?')
+        .bind(r.date, r.orderID).run();
+      done.刪掉的鎖++;
+    }
+    for (const r of badRows) {
+      await env.DB.prepare(
+        "UPDATE orders SET remainingBalance = ?, lastUpdated = datetime('now','+8 hours'), updatedBy = ? WHERE orderID = ?"
+      ).bind(r.shouldBe, '資料修復', r.orderID).run();
+      done.重算的尾款++;
+    }
+  }
+
+  return json({
+    success: true,
+    已執行: apply,
+    孤兒鎖: {
+      筆數: orphanRows.length,
+      明細: orphanRows.slice(0, 50).map((r) => r.date + '（' + r.orderID + '）'),
+    },
+    尾款對不上: {
+      筆數: badRows.length,
+      明細: badRows.slice(0, 50).map((r) =>
+        r.orderID + '：現在 ' + r.remainingBalance + ' → 應為 ' + r.shouldBe
+        + '（總價 ' + r.totalPrice + ' − 訂金 ' + r.paidDeposit + '）'),
+    },
+    要你自己改的: (manual.results || []).map((r) =>
+      r.orderID + '：' + r.問題 + '（' + r.checkIn + ' → ' + r.checkOut + '，' + r.status + '）'),
+    已修復: apply ? done : '尚未執行，這只是預覽',
+  });
+}
