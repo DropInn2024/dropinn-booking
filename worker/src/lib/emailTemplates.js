@@ -35,6 +35,18 @@ const LINKS = {
   line:       'https://line.me/ti/p/@dropinn',
 };
 
+/* 入住／退房時間。呼叫端把 stayRules() 的結果掛在 order._stay 上，
+   沒掛就用這組預設 —— 和 siteSettings.js 的 DEFAULTS 一致。
+   本來這兩個時間在信件樣板裡寫死 9 次，改時間要一處一處找。
+   信是伺服器算好才寄出的，前端那套 data-stay 屬性在這裡用不上。 */
+function stayOf(order) {
+  const st = (order && order._stay) || {};
+  return {
+    checkIn:  st.checkIn  || '16:00',
+    checkOut: st.checkOut || '11:00',
+  };
+}
+
 /* ── 工具 ─────────────────────────────────────────────────────── */
 function fmt(n) { return Number(n || 0).toLocaleString(); }
 
@@ -188,8 +200,8 @@ export function bookingPendingHtml(order) {
 
     <div class="section">
       <div class="section-title">您的預約資訊</div>
-      ${infoRow('入住日期', fmtDate(order.checkIn) + ' 16:00 後')}
-      ${infoRow('退房日期', fmtDate(order.checkOut) + ' 11:00 前')}
+      ${infoRow('入住日期', fmtDate(order.checkIn) + ' ' + stayOf(order).checkIn + ' 後')}
+      ${infoRow('退房日期', fmtDate(order.checkOut) + ' ' + stayOf(order).checkOut + ' 前')}
       ${infoRow('住宿天數', n + ' 晚')}
       ${order.rooms ? infoRow('包棟規模', order.rooms + ' 間房') : ''}
       ${order.totalPrice ? infoRow('費用總計', 'NT$ ' + fmt(order.totalPrice)) : ''}
@@ -245,8 +257,8 @@ export function bookingConfirmHtml(order) {
 
     <div class="section">
       <div class="section-title">您的預約資訊</div>
-      ${infoRow('入住日期', fmtDate(order.checkIn) + ' 16:00 後')}
-      ${infoRow('退房日期', fmtDate(order.checkOut) + ' 11:00 前')}
+      ${infoRow('入住日期', fmtDate(order.checkIn) + ' ' + stayOf(order).checkIn + ' 後')}
+      ${infoRow('退房日期', fmtDate(order.checkOut) + ' ' + stayOf(order).checkOut + ' 前')}
       ${infoRow('住宿天數', n + ' 晚')}
       ${order.rooms ? infoRow('包棟規模', order.rooms + ' 間房（' + n + ' 晚）') : ''}
       ${order.totalPrice ? `<div class="divider"></div>
@@ -258,7 +270,7 @@ export function bookingConfirmHtml(order) {
       <strong>入住須知</strong><br><br>
       <a href="${LINKS.agreement}" style="color:${STONE};font-size:13px;">→ 雫旅約定（點此查看）</a><br><br>
       <strong>Check In / Out</strong><br>
-      • 入住時間：16:00 後　退房時間：11:00 前<br><br>
+      • 入住時間：${stayOf(order).checkIn} 後　退房時間：${stayOf(order).checkOut} 前<br><br>
       <strong>注意事項</strong><br>
       • 22:30 後請輕聲細語<br>
       • 響應環保，不主動提供一次性用品<br>
@@ -307,8 +319,8 @@ export function checkInReminderHtml(order) {
 
     <div class="section">
       <div class="section-title">住宿資訊</div>
-      ${infoRow('入住時間', '16:00 後')}
-      ${infoRow('退房時間', '11:00 前（' + fmtDate(order.checkOut) + '）')}
+      ${infoRow('入住時間', stayOf(order).checkIn + ' 後')}
+      ${infoRow('退房時間', stayOf(order).checkOut + ' 前（' + fmtDate(order.checkOut) + '）')}
       ${infoRow('住宿天數', n + ' 晚')}
       ${order.remainingBalance > 0 ? infoRow('尾款', 'NT$ ' + fmt(order.remainingBalance)) : ''}
     </div>
@@ -621,8 +633,8 @@ export function travelGuideHtml(order) {
     <div class="section">
       <div class="section-title">入住說明</div>
       <p style="color:${STONE};font-size:14px;line-height:1.7;margin:0;">
-        入住時間：16:00 後<br>
-        退房時間：11:00 前<br>
+        入住時間：${stayOf(order).checkIn} 後<br>
+        退房時間：${stayOf(order).checkOut} 前<br>
         門鎖密碼將在入住前一天透過 LINE 告知，請保持聯繫。
       </p>
     </div>

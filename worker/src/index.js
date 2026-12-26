@@ -26,6 +26,8 @@ import {
   getPublicSettings, getAdminSettings, setAdminSettings,
   listClosures, addClosures, removeClosures,
   getGuestView,
+  getSelfCheck,
+  stayRules,
 } from './routes/siteSettings.js';
 import { sendEmail } from './lib/email.js';
 import {
@@ -347,6 +349,10 @@ export default {
         // 客人收到什麼 —— 把客人實際看到的資訊集中列出來，供隨時核對
         if (path === '/api/admin/guest-view' && request.method === 'GET')
           return c(await getGuestView(request, env));
+
+        // 系統自我檢查（唯讀，不含個資）—— 老闆可整段複製給人診斷
+        if (path === '/api/admin/selfcheck' && request.method === 'GET')
+          return c(await getSelfCheck(request, env));
 
         if (path === '/api/admin/finance' && request.method === 'GET')
           return c(await adminFinanceStats(request, env));
@@ -674,6 +680,8 @@ async function autoCancelPending(env) {
  */
 async function sendPendingWarnings(env) {
   try {
+    // 信件裡的入住／退房時間跟著後台設定走
+    const stay = await stayRules(env);
     // 40h ~ 48h 前
     const now = Date.now();
     const t40 = new Date(now - 40 * 60 * 60 * 1000).toISOString();
@@ -700,7 +708,7 @@ async function sendPendingWarnings(env) {
         const result = await sendEmail(env, {
           to: order.email,
           subject: `【雫旅】${order.name}，預約即將自動取消，請盡快確認`,
-          html: pendingWarningHtml(order),
+          html: pendingWarningHtml({ ...order, _stay: stay }),
         });
         customerOk = result.success;
         if (result.success) {
@@ -754,6 +762,8 @@ async function sendPendingWarnings(env) {
  */
 async function sendTravelGuides(env) {
   try {
+    // 信件裡的入住／退房時間跟著後台設定走
+    const stay = await stayRules(env);
     // 台灣時間 = UTC+8
     const nowTW = new Date(Date.now() + 8 * 60 * 60 * 1000);
     const target = new Date(nowTW);
@@ -779,7 +789,7 @@ async function sendTravelGuides(env) {
       const result = await sendEmail(env, {
         to: order.email,
         subject: `【雫旅】${order.name}，出發前準備——旅遊手冊送到了！`,
-        html: travelGuideHtml(order),
+        html: travelGuideHtml({ ...order, _stay: stay }),
       });
 
       if (result.success) {
@@ -807,6 +817,8 @@ async function sendTravelGuides(env) {
  */
 async function sendPostStayThankYou(env) {
   try {
+    // 信件裡的入住／退房時間跟著後台設定走
+    const stay = await stayRules(env);
     // 台灣時間 = UTC+8
     const nowTW = new Date(Date.now() + 8 * 60 * 60 * 1000);
     const yesterday = new Date(nowTW);
@@ -831,7 +843,7 @@ async function sendPostStayThankYou(env) {
       const result = await sendEmail(env, {
         to: order.email,
         subject: `【雫旅】${order.name}，島嶼的餘韻`,
-        html: thankYouHtml(order),
+        html: thankYouHtml({ ...order, _stay: stay }),
       });
 
       if (result.success) {
@@ -855,6 +867,8 @@ async function sendPostStayThankYou(env) {
  */
 async function sendCheckInReminders(env) {
   try {
+    // 信件裡的入住／退房時間跟著後台設定走
+    const stay = await stayRules(env);
     // 台灣時間 = UTC+8
     const nowTW = new Date(Date.now() + 8 * 60 * 60 * 1000);
     const tomorrow = new Date(nowTW);
@@ -886,7 +900,7 @@ async function sendCheckInReminders(env) {
       const result = await sendEmail(env, {
         to: order.email,
         subject: `【雫旅】明天見！入住提醒（${order.checkIn}）`,
-        html: checkInReminderHtml(order),
+        html: checkInReminderHtml({ ...order, _stay: stay }),
       });
 
       if (result.success) {

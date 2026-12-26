@@ -2152,7 +2152,7 @@
     <section class="rules-section fade-up" id="rules-detail">
       <div class="rules-inner">
         <div class="rule-text" style="margin-bottom: 8px">入住與退房時間</div>
-        <div class="rule-sub">16:00 後 check in / 11:00 前 check out<br>逾時退房酌收 $500 元／小時損害賠償金</div>
+        <div class="rule-sub"><span data-stay="checkIn">16:00</span> 後 check in / <span data-stay="checkOut">11:00</span> 前 check out<br><span data-stay-when="lateFee">逾時退房酌收 $<span data-stay="lateFee">500</span> 元／小時損害賠償金</span></div>
         <div class="rules-divider rain-line bounce" aria-hidden="true">
           <span class="drop-fall"><svg viewBox="0 0 57 88" xmlns="http://www.w3.org/2000/svg"><path d="M 28.5 0 C 42.8 39.25, 52.6 39.25, 57 59.5 A 28.5 28.5 0 1 1 0 59.5 C 4.4 39.25, 14.2 39.25, 28.5 0 Z" fill="rgba(120,145,165,0.55)"/></svg></span>
           <span class="drop-bounce"><svg viewBox="0 0 57 88" xmlns="http://www.w3.org/2000/svg"><path d="M 28.5 0 C 42.8 39.25, 52.6 39.25, 57 59.5 A 28.5 28.5 0 1 1 0 59.5 C 4.4 39.25, 14.2 39.25, 28.5 0 Z" fill="rgba(120,145,165,0.55)"/></svg></span>
@@ -2253,19 +2253,19 @@
 
             <span class="step-section-title">包棟規模</span>
             <div class="radio-group">
-              <label class="radio-option">
+              <label class="radio-option" data-room-option="3">
                 <input type="radio" name="rooms" value="3" checked />
-                3 間房（適合 6 人）
+                3 間房（適合 <span data-stay-guests="3">6</span> 人）
                 <span style="margin-left:auto;color:var(--muted);font-size:12px;font-weight:300">NT$<span data-price="3">10,800</span> / 晚</span>
               </label>
-              <label class="radio-option">
+              <label class="radio-option" data-room-option="4">
                 <input type="radio" name="rooms" value="4" />
-                4 間房（適合 8 人）
+                4 間房（適合 <span data-stay-guests="4">8</span> 人）
                 <span style="margin-left:auto;color:var(--muted);font-size:12px;font-weight:300">NT$<span data-price="4">12,800</span> / 晚</span>
               </label>
-              <label class="radio-option">
+              <label class="radio-option" data-room-option="5">
                 <input type="radio" name="rooms" value="5" />
-                5 間房（適合 10 人全開）
+                5 間房（適合 <span data-stay-guests="5">10</span> 人全開）
                 <span style="margin-left:auto;color:var(--muted);font-size:12px;font-weight:300">NT$<span data-price="5">14,800</span> / 晚</span>
               </label>
             </div>
@@ -2489,7 +2489,7 @@
       </div>
     </div>
 
-    <script defer src="/js/site-settings.js?v=20261226"></script>
+    <script defer src="/js/site-settings.js?v=20261226d"></script>
     <script src="/js/app.js?v=20261226"></script>
   </body>
 </html>

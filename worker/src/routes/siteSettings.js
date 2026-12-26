@@ -33,6 +33,24 @@ const DEFAULTS = {
   extra_bed_price:     '1000',
   // 訂金佔總價的比例。法定上限 30%（三日以上連續假日可到 50%）。
   deposit_rate:        '30',
+
+  /* 房型開關。雫旅未來可能停賣 3 間房的組合，所以不是寫死 3/4/5。
+     關掉之後前台選不到、後端也會拒絕，不用改程式。
+     至少要留一種，全關會讓整個訂房流程沒東西可選。 */
+  room_3_enabled:      '1',
+  room_4_enabled:      '1',
+  room_5_enabled:      '1',
+
+  /* 入住退房。本來 16:00／11:00 散在 9 個檔案 20 處，
+     改時間要一處一處找，漏掉就會出現兩個頁面講不同時間。 */
+  checkin_time:        '16:00',
+  checkout_time:       '11:00',
+  late_checkout_fee:   '500',     // 每小時，0 ＝ 不收（文案會自動收起來）
+  helper_hours:        '10:00 – 21:00',
+
+  /* 人數。基本 10 人（五間各 2 人），201、301 可各加一張床 → 上限 12。 */
+  base_guests_per_room: '2',
+  max_extra_beds:      '2',
 };
 
 const KEYS = Object.keys(DEFAULTS);
@@ -41,6 +59,38 @@ const KEYS = Object.keys(DEFAULTS);
    所以不會出現「哪一份才對」的問題。
    值進資料庫時已經驗過，但這裡仍然防一次：壞掉就退回預設值，
    寧可用舊價也不要算出 0 元或 NaN 的訂單。 */
+/* 入住規則。和 pricingFrom 一樣，壞值退回預設 —— 這些字會直接印在
+   客人看的頁面和信件裡，寧可顯示舊值也不要出現空白或 NaN。 */
+export function stayRulesFrom(settings) {
+  const time = (v, fb) => (/^\d{1,2}:\d{2}$/.test(String(v || '').trim()) ? String(v).trim() : fb);
+  const fee  = Math.trunc(Number(settings.late_checkout_fee));
+  const per  = Math.trunc(Number(settings.base_guests_per_room));
+  const beds = Math.trunc(Number(settings.max_extra_beds));
+  const perRoom  = Number.isFinite(per) && per > 0 ? per : 2;
+  const maxBeds  = Number.isFinite(beds) && beds >= 0 ? beds : 2;
+  const enabled  = [3, 4, 5].filter((r) => String(settings['room_' + r + '_enabled']) !== '0');
+  // 全部關掉會讓客人沒有房型可選，等於網站壞了。至少留 5 間。
+  const rooms = enabled.length ? enabled : [5];
+  const maxRooms = Math.max(...rooms);
+  return {
+    checkIn:  time(settings.checkin_time,  '16:00'),
+    checkOut: time(settings.checkout_time, '11:00'),
+    lateCheckoutFee: Number.isFinite(fee) && fee >= 0 ? fee : 500,
+    helperHours: String(settings.helper_hours || '10:00 – 21:00'),
+    enabledRooms: rooms,
+    guestsPerRoom: perRoom,
+    maxExtraBeds: maxBeds,
+    // 「幾間房適合幾人」——不再寫死 6/8/10，房型數字一改就跟著算
+    guestsFor: Object.fromEntries(rooms.map((r) => [r, r * perRoom])),
+    baseGuests: maxRooms * perRoom,
+    maxGuests:  maxRooms * perRoom + maxBeds,
+  };
+}
+
+export async function stayRules(env) {
+  return stayRulesFrom(await readSettings(env));
+}
+
 export function pricingFrom(settings) {
   const num = (v, fallback) => {
     const n = Math.trunc(Number(v));
@@ -190,6 +240,7 @@ export async function getPublicSettings(_request, env) {
        不然客人看到的金額和實際收的會不一樣。這不是祕密資訊，
        首頁本來就印著房價。 */
     pricing: pricingFrom(s),
+    stay:    stayRulesFrom(s),
   });
 }
 
@@ -208,6 +259,7 @@ export async function getAdminSettings(_request, env) {
     })(),
     today: todayTW(),
     pricing: pricingFrom(s),
+    stay:    stayRulesFrom(s),
     fireworks:   {
       year:   s.fireworks_year,
       season: s.fireworks_season,
@@ -262,6 +314,51 @@ export async function setAdminSettings(request, env) {
         return json({ success: false, error: '訂金比例要介於 0 到 50（法定上限 30%，三日以上連續假日 50%）' }, 400);
       }
       put('deposit_rate', v);
+    }
+  }
+
+  /* 入住規則。時間格式錯就擋 —— 這些字會直接印在客人看的頁面上，
+     存進去一個 "下午四點" 會讓所有頁面同時顯示壞掉的時間。 */
+  if (body.stay && typeof body.stay === 'object') {
+    const st = body.stay;
+    for (const [field, key] of [['checkIn', 'checkin_time'], ['checkOut', 'checkout_time']]) {
+      if (typeof st[field] === 'string') {
+        const v = st[field].trim();
+        if (!/^\d{1,2}:\d{2}$/.test(v)) {
+          return json({ success: false, error: '時間要填 HH:MM，例如 16:00' }, 400);
+        }
+        put(key, v);
+      }
+    }
+    if (st.lateCheckoutFee !== undefined) {
+      const v = Math.trunc(Number(st.lateCheckoutFee));
+      if (!Number.isFinite(v) || v < 0 || v > 20000) {
+        return json({ success: false, error: '延後退房費要介於 0 到 20000（0 ＝ 不收）' }, 400);
+      }
+      put('late_checkout_fee', v);
+    }
+    if (typeof st.helperHours === 'string') put('helper_hours', st.helperHours.trim().slice(0, 60));
+    if (st.guestsPerRoom !== undefined) {
+      const v = Math.trunc(Number(st.guestsPerRoom));
+      if (!Number.isFinite(v) || v < 1 || v > 10) {
+        return json({ success: false, error: '每間基本人數要介於 1 到 10' }, 400);
+      }
+      put('base_guests_per_room', v);
+    }
+    if (st.maxExtraBeds !== undefined) {
+      const v = Math.trunc(Number(st.maxExtraBeds));
+      if (!Number.isFinite(v) || v < 0 || v > 10) {
+        return json({ success: false, error: '加床上限要介於 0 到 10' }, 400);
+      }
+      put('max_extra_beds', v);
+    }
+    if (Array.isArray(st.enabledRooms)) {
+      const on = st.enabledRooms.map(Number).filter((r) => [3, 4, 5].includes(r));
+      // 全關 = 客人沒有房型可選，整個訂房流程死掉。至少要留一種。
+      if (!on.length) {
+        return json({ success: false, error: '至少要開放一種房型，不然客人沒東西可訂' }, 400);
+      }
+      for (const r of [3, 4, 5]) put('room_' + r + '_enabled', on.includes(r) ? '1' : '0');
     }
   }
 
@@ -490,5 +587,98 @@ export async function getGuestView(request, env) {
     items,
     pages: GUEST_PAGES,
     emails: GUEST_EMAILS,
+  });
+}
+
+/* ══════════════════════════════════════════════════════════════════
+   系統自我檢查
+   ══════════════════════════════════════════════════════════════════
+   目的：讓老闆在後台按一下就看到正式站的真實狀態，不用給任何人
+   Cloudflare token。輸出可以整段複製貼給我診斷。
+
+   刻意的限制：
+   - 只讀，沒有任何 UPDATE/INSERT/DELETE
+   - 只回「數量、有沒有、哪裡不對」，不含客人姓名、電話、Email
+   - 匯款帳號只回「有沒有設」，不回內容
+   這樣就算整段貼到對話裡，也沒有個資外流。
+*/
+export async function getSelfCheck(request, env) {
+  const one = async (sql, ...binds) => {
+    try { return await env.DB.prepare(sql).bind(...binds).first(); }
+    catch (e) { return { _error: String(e && e.message || e) }; }
+  };
+  const all = async (sql, ...binds) => {
+    try { const r = await env.DB.prepare(sql).bind(...binds).all(); return r.results || []; }
+    catch (e) { return [{ _error: String(e && e.message || e) }]; }
+  };
+
+  const s = await readSettings(env);
+  const price = pricingFrom(s);
+  const stay  = stayRulesFrom(s);
+
+  // 哪些設定還是預設值（代表老闆沒設過）
+  const stored = await all('SELECT key FROM site_config');
+  const storedKeys = new Set(stored.map((r) => r.key));
+  const unset = KEYS.filter((k) => !storedKeys.has(k));
+
+  const counts   = await one(`
+    SELECT COUNT(*) total,
+           SUM(status = '洽談中') pending,
+           SUM(status = '已付訂') paid,
+           SUM(status = '完成')   done,
+           SUM(status = '取消')   cancelled
+      FROM orders`);
+
+  // 資料完整性：這些都是「會讓帳算錯但不會報錯」的狀況
+  const dataIssues = await one(`
+    SELECT SUM(totalPrice IS NULL)                     nullTotal,
+           SUM(email IS NULL OR email = '')            noEmail,
+           SUM(checkOut <= checkIn)                    badDates,
+           SUM(remainingBalance != totalPrice - paidDeposit AND status != '完成') badBalance
+      FROM orders`);
+
+  const products = await one(`
+    SELECT COUNT(*) total,
+           SUM(active = 1)                              active,
+           SUM(active = 1 AND (cost_adult IS NULL OR cost_adult = 0)) activeNoCost
+      FROM tour_products`);
+
+  const locks  = await one('SELECT COUNT(*) n FROM booking_locks');
+  const orphan = await one(`
+    SELECT COUNT(*) n FROM booking_locks l
+     WHERE NOT EXISTS (SELECT 1 FROM orders o
+                        WHERE o.orderID = l.orderID AND o.status != '取消')`);
+
+  let closures = { n: 0 };
+  try { closures = await one("SELECT COUNT(*) n FROM closures WHERE date >= date('now','+8 hours')"); }
+  catch (e) { closures = { _error: '關房表還沒建立（第一次有人看日曆時會自動建）' }; }
+
+  const win = resolveOpenUntil(s);
+
+  return json({
+    success: true,
+    產生時間: todayTW(),
+    設定: {
+      匯款帳號有設: !!(await bankTransferInfo(env)),
+      匯款帳號來源: String(s.bank_transfer_info || '').trim() ? '後台' : '環境變數或未設',
+      開放訂到: win.until,
+      開放模式: win.mode,
+      填的日期已過期: !!win.expired,
+      房價: price.rooms,
+      加床: price.extraBed,
+      訂金比例: price.depositRate + '%',
+      入住: stay.checkIn,
+      退房: stay.checkOut,
+      延後退房每小時: stay.lateCheckoutFee,
+      開放房型: stay.enabledRooms,
+      人數: stay.baseGuests + '（加床 ' + stay.maxGuests + '）',
+      花火節: s.fireworks_year + ' ' + s.fireworks_season,
+      未設定過的項目: unset,
+    },
+    訂單: counts,
+    資料異常: dataIssues,
+    行程商品: products,
+    鎖定: { 總數: locks && locks.n, 孤兒鎖: orphan && orphan.n },
+    關房日: closures && (closures.n !== undefined ? closures.n : closures),
   });
 }

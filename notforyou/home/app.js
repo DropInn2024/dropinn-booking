@@ -5211,6 +5211,20 @@ document.addEventListener('click', function (e) {
 
 let _closureCache = [];
 
+/* 把人數算給老闆看。基本人數和加床上限是兩個獨立數字，
+   「每間 2 人、最多加 2 床」換算成「10 人、加床 12 人」才看得懂。 */
+function _renderGuestsHint() {
+  var el = document.getElementById('setGuestsHint');
+  if (!el) return;
+  var per  = Number(document.getElementById('setGuestsPerRoom').value) || 0;
+  var beds = Number(document.getElementById('setMaxBeds').value) || 0;
+  var max  = 3;
+  if (document.getElementById('setRoom4').checked) max = 4;
+  if (document.getElementById('setRoom5').checked) max = 5;
+  el.textContent = '目前：' + max + ' 間全開 ' + (max * per) + ' 人，加滿 '
+                 + beds + ' 床可到 ' + (max * per + beds) + ' 人。';
+}
+
 function _bkMsg(id, text, ok) {
   var el = document.getElementById(id);
   if (!el) return;
@@ -5262,6 +5276,20 @@ async function loadBookingSettings() {
     document.getElementById('setExtraBed').value    = p.extraBed;
     document.getElementById('setDepositRate').value = p.depositRate;
     if (p.rooms) _nfyPricing = p;
+
+    // 入住規則
+    var st = d.stay || {};
+    document.getElementById('setCheckIn').value       = st.checkIn || '';
+    document.getElementById('setCheckOut').value      = st.checkOut || '';
+    document.getElementById('setLateFee').value       = st.lateCheckoutFee;
+    document.getElementById('setHelperHours').value   = st.helperHours || '';
+    document.getElementById('setGuestsPerRoom').value = st.guestsPerRoom;
+    document.getElementById('setMaxBeds').value       = st.maxExtraBeds;
+    var on = st.enabledRooms || [3, 4, 5];
+    document.getElementById('setRoom3').checked = on.indexOf(3) >= 0;
+    document.getElementById('setRoom4').checked = on.indexOf(4) >= 0;
+    document.getElementById('setRoom5').checked = on.indexOf(5) >= 0;
+    _renderGuestsHint();
 
     _renderOpenUntil(d);
 
@@ -5318,6 +5346,15 @@ async function saveBookingSettings() {
     depositRate: document.getElementById('setDepositRate').value,
   };
   if (!_priceSanityOk(_nfyPricing, _newPricing)) return;
+
+  var _rooms = [];
+  if (document.getElementById('setRoom3').checked) _rooms.push(3);
+  if (document.getElementById('setRoom4').checked) _rooms.push(4);
+  if (document.getElementById('setRoom5').checked) _rooms.push(5);
+  if (!_rooms.length) {
+    _bkMsg('bookingSettingsMsg', '至少要開放一種包棟規模，不然客人沒東西可訂');
+    return;
+  }
   _bkMsg('bookingSettingsMsg', '儲存中…');
   try {
     var d = await _nfyFetch('POST', '/api/admin/settings', {
@@ -5329,6 +5366,15 @@ async function saveBookingSettings() {
         url:    document.getElementById('setFwUrl').value,
       },
       pricing: _newPricing,
+      stay: {
+        checkIn:         document.getElementById('setCheckIn').value,
+        checkOut:        document.getElementById('setCheckOut').value,
+        lateCheckoutFee: document.getElementById('setLateFee').value,
+        helperHours:     document.getElementById('setHelperHours').value,
+        guestsPerRoom:   document.getElementById('setGuestsPerRoom').value,
+        maxExtraBeds:    document.getElementById('setMaxBeds').value,
+        enabledRooms:    _rooms,
+      },
     });
     if (!d || !d.success) throw new Error(d && d.error ? d.error : '儲存失敗');
     _renderOpenUntil(d);
@@ -5540,7 +5586,93 @@ function loadGuestView() {
     });
 }
 
+(function wireStayHints() {
+  var ids = ['setGuestsPerRoom', 'setMaxBeds', 'setRoom3', 'setRoom4', 'setRoom5'];
+  for (var i = 0; i < ids.length; i++) {
+    var el = document.getElementById(ids[i]);
+    if (el) el.addEventListener('change', _renderGuestsHint);
+  }
+})();
+
 (function wireGuestView() {
   var btn = document.getElementById('gvReloadBtn');
   if (btn) btn.addEventListener('click', loadGuestView);
+})();
+
+/* ── 系統自我檢查 ────────────────────────────────────────────────
+   唯讀診斷。輸出刻意不含個資，所以整段貼給別人也安全。
+   複製用 execCommand 而不是 navigator.clipboard：後台是 http 本機開發
+   也會用，clipboard API 在非 https 來源會直接拒絕。 */
+function _scCopy(text) {
+  var ta = document.createElement('textarea');
+  ta.value = text;
+  ta.style.position = 'fixed';
+  ta.style.opacity = '0';
+  document.body.appendChild(ta);
+  ta.select();
+  var ok = false;
+  try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+  document.body.removeChild(ta);
+  return ok;
+}
+
+function runSelfCheck() {
+  var out = document.getElementById('scOut');
+  var msg = document.getElementById('scMsg');
+  var cp  = document.getElementById('scCopyBtn');
+  if (!out) return;
+  msg.textContent = '檢查中…';
+  msg.className = 'text-xs text-stone-400 self-center';
+
+  _nfyFetch('GET', '/api/admin/selfcheck')
+    .then(function (r) {
+      if (!r || !r.success) throw new Error((r && r.error) || '檢查失敗');
+      delete r.success;
+      out.textContent = JSON.stringify(r, null, 2);
+      out.classList.remove('hidden');
+      cp.classList.remove('hidden');
+
+      // 把值得注意的事直接講出來，不要讓老闆自己讀 JSON 找問題
+      var warn = [];
+      var d = r['資料異常'] || {};
+      var p = r['行程商品'] || {};
+      var st = r['設定'] || {};
+      if (!st['匯款帳號有設'])     warn.push('匯款帳號沒設定');
+      if (st['填的日期已過期'])    warn.push('開放訂房的日期已過期');
+      if (Number(d.nullTotal) > 0)  warn.push(d.nullTotal + ' 筆訂單總價是空的');
+      if (Number(d.badDates) > 0)   warn.push(d.badDates + ' 筆訂單退房早於入住');
+      if (Number(d.badBalance) > 0) warn.push(d.badBalance + ' 筆訂單尾款對不上（總價−訂金）');
+      if (Number(p.activeNoCost) > 0) warn.push(p.activeNoCost + ' 個上架商品沒填成本，淨利會高估');
+      if (Number((r['鎖定'] || {})['孤兒鎖']) > 0) warn.push('有孤兒鎖把日期卡住');
+
+      if (warn.length) {
+        msg.textContent = '⚠️ ' + warn.join('；');
+        msg.className = 'text-xs text-amber-600 self-center';
+      } else {
+        msg.textContent = '沒有發現異常';
+        msg.className = 'text-xs text-stone-400 self-center';
+      }
+    })
+    .catch(function (e) {
+      msg.textContent = '檢查失敗：' + (e.message || e);
+      msg.className = 'text-xs text-red-600 self-center';
+    });
+}
+
+(function wireSelfCheck() {
+  var run = document.getElementById('scRunBtn');
+  if (run) run.addEventListener('click', runSelfCheck);
+  var cp = document.getElementById('scCopyBtn');
+  if (cp) cp.addEventListener('click', function () {
+    var out = document.getElementById('scOut');
+    var msg = document.getElementById('scMsg');
+    if (!out || !out.textContent) return;
+    if (_scCopy(out.textContent)) {
+      msg.textContent = '已複製，可以直接貼給我';
+      msg.className = 'text-xs text-stone-500 self-center';
+    } else {
+      msg.textContent = '複製失敗，請手動選取上面那段文字';
+      msg.className = 'text-xs text-red-600 self-center';
+    }
+  });
 })();

@@ -2250,6 +2250,21 @@
                 <div class="text-xs text-stone-400 tracking-[0.15em] uppercase mb-3 mt-6">客人看得到的頁面</div>
                 <div id="gvPages" class="space-y-1"></div>
 
+                <div class="text-xs text-stone-400 tracking-[0.15em] uppercase mb-2 mt-8">系統自我檢查</div>
+                <p class="text-[10px] text-stone-400 mb-3 leading-relaxed">
+                  正式站的真實狀態：設定值、訂單統計、資料異常、商品成本缺漏。
+                  <strong class="text-stone-500">不含任何客人姓名、電話、Email</strong>，也不含匯款帳號內容，
+                  可以整段複製貼給我診斷，不用給任何人 Cloudflare 權限。
+                </p>
+                <div class="flex gap-2 mb-3">
+                  <button id="scRunBtn" type="button"
+                          class="text-xs px-3 py-1.5 border border-stone-300 rounded-lg hover:bg-stone-50">執行檢查</button>
+                  <button id="scCopyBtn" type="button"
+                          class="text-xs px-3 py-1.5 border border-stone-300 rounded-lg hover:bg-stone-50 hidden">複製結果</button>
+                  <span id="scMsg" class="text-xs text-stone-400 self-center"></span>
+                </div>
+                <pre id="scOut" class="hidden text-[10px] leading-relaxed bg-stone-50 rounded-lg p-4 overflow-x-auto text-stone-600" style="white-space:pre-wrap;word-break:break-all"></pre>
+
                 <button id="gvReloadBtn" type="button"
                         class="mt-6 text-xs text-stone-500 hover:text-stone-700 underline">重新讀取</button>
               </div>
@@ -2261,6 +2276,59 @@
                 <span class="settings-section-arrow">▼</span>
               </div>
               <div id="settingsPanelBooking" class="settings-section-body">
+
+                <!-- 入住規則 -->
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">入住與退房</div>
+                <p class="text-[10px] text-stone-400 mb-3 tracking-wide leading-relaxed">
+                  這組時間本來散在 9 個檔案 20 處（首頁、訂房須知、入住手冊、旅遊手冊、五封信）。
+                  改這裡，全部同時跟著變。延後退房費填 0 的話，所有頁面的「逾時酌收」整句會自動收起來。
+                </p>
+                <div class="grid grid-cols-3 gap-3 mb-3">
+                  <div>
+                    <label class="text-[10px] text-stone-400 block mb-1">入住時間</label>
+                    <input id="setCheckIn" type="text" placeholder="16:00" class="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-stone-400">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-stone-400 block mb-1">退房時間</label>
+                    <input id="setCheckOut" type="text" placeholder="11:00" class="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-stone-400">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-stone-400 block mb-1">延後退房／小時</label>
+                    <input id="setLateFee" type="number" min="0" max="20000" step="50" class="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-stone-400">
+                  </div>
+                </div>
+                <div class="grid grid-cols-3 gap-3 mb-3">
+                  <div>
+                    <label class="text-[10px] text-stone-400 block mb-1">小幫手時間</label>
+                    <input id="setHelperHours" type="text" placeholder="10:00 – 21:00" class="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-stone-400">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-stone-400 block mb-1">每間基本人數</label>
+                    <input id="setGuestsPerRoom" type="number" min="1" max="10" class="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-stone-400">
+                  </div>
+                  <div>
+                    <label class="text-[10px] text-stone-400 block mb-1">加床上限</label>
+                    <input id="setMaxBeds" type="number" min="0" max="10" class="w-full px-3 py-2 text-sm border border-stone-200 rounded-lg focus:outline-none focus:border-stone-400">
+                  </div>
+                </div>
+                <p id="setGuestsHint" class="text-[10px] text-stone-400 mb-5 tracking-wide"></p>
+
+                <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-2">開放的包棟規模</div>
+                <p class="text-[10px] text-stone-400 mb-3 tracking-wide leading-relaxed">
+                  取消勾選就停賣。客人的網站上那個選項會整個消失，後端也會擋 ——
+                  舊分頁或直接打 API 都繞不過去。至少要留一種。
+                </p>
+                <div class="flex gap-5 mb-8">
+                  <label class="flex items-center gap-2 text-sm text-stone-600">
+                    <input id="setRoom3" type="checkbox" class="accent-stone-600"> 3 間
+                  </label>
+                  <label class="flex items-center gap-2 text-sm text-stone-600">
+                    <input id="setRoom4" type="checkbox" class="accent-stone-600"> 4 間
+                  </label>
+                  <label class="flex items-center gap-2 text-sm text-stone-600">
+                    <input id="setRoom5" type="checkbox" class="accent-stone-600"> 5 間
+                  </label>
+                </div>
 
                 <!-- 房價 -->
                 <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">房價</div>
@@ -3431,10 +3499,10 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261226c"></script>
+    <script src="/notforyou/home/app.js?v=20261226e"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
-    <script src="/notforyou/home/model-admin.js?v=20261226c"></script>
+    <script src="/notforyou/home/model-admin.js?v=20261226e"></script>
     <script src="/notforyou/home/finance-year.js?v=20261225d"></script>
   </body>
 </html>

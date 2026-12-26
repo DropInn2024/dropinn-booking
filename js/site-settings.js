@@ -64,8 +64,57 @@
     return (s && s.pricing) || FALLBACK_PRICING;
   };
 
+  /* 入住規則的後備值，和後端 DEFAULTS 一致。 */
+  var FALLBACK_STAY = {
+    checkIn: '16:00', checkOut: '11:00', lateCheckoutFee: 500,
+    helperHours: '10:00 – 21:00', enabledRooms: [3, 4, 5],
+    guestsPerRoom: 2, maxExtraBeds: 2,
+    guestsFor: { 3: 6, 4: 8, 5: 10 }, baseGuests: 10, maxGuests: 12,
+  };
+
+  window.stayRules = function () {
+    var s = window.SITE_SETTINGS;
+    return (s && s.stay) || FALLBACK_STAY;
+  };
+
   function apply(settings) {
     window.SITE_SETTINGS = settings;
+
+    /* 入住規則寫進畫面。本來 16:00／11:00 散在 9 個檔案 20 處，
+       改時間要一處一處找，漏掉就會兩個頁面講不同時間。
+         data-stay="checkIn|checkOut|helperHours" → 直接填字
+         data-stay="lateFee"                      → 每小時費用（數字）
+         data-stay="baseGuests|maxGuests"         → 人數
+         data-stay-guests="3|4|5"                 → 該房型適合幾人
+       費用為 0 時把整個 [data-stay-when="lateFee"] 區塊收起來 ——
+       不收費卻寫「逾時酌收 $0」比不寫還糟。 */
+    var st = (settings && settings.stay) || FALLBACK_STAY;
+    var sn = document.querySelectorAll('[data-stay]');
+    for (var a = 0; a < sn.length; a++) {
+      var se = sn[a], sk = se.getAttribute('data-stay');
+      var sv = sk === 'lateFee'    ? Number(st.lateCheckoutFee).toLocaleString()
+             : sk === 'baseGuests' ? st.baseGuests
+             : sk === 'maxGuests'  ? st.maxGuests
+             : st[sk];
+      if (sv !== undefined && sv !== null) se.textContent = sv;
+    }
+    var gn = document.querySelectorAll('[data-stay-guests]');
+    for (var b = 0; b < gn.length; b++) {
+      var gv = st.guestsFor && st.guestsFor[gn[b].getAttribute('data-stay-guests')];
+      if (gv) gn[b].textContent = gv;
+    }
+    var lf = document.querySelectorAll('[data-stay-when="lateFee"]');
+    for (var c = 0; c < lf.length; c++) {
+      lf[c].style.display = Number(st.lateCheckoutFee) > 0 ? '' : 'none';
+    }
+    /* 停賣的房型直接從畫面拿掉。後端也會擋，這裡只是不要讓客人選了才被退。 */
+    var ro = document.querySelectorAll('[data-room-option]');
+    for (var d = 0; d < ro.length; d++) {
+      var rv = Number(ro[d].getAttribute('data-room-option'));
+      ro[d].style.display = st.enabledRooms.indexOf(rv) >= 0 ? '' : 'none';
+      var ri = ro[d].querySelector('input[name="rooms"]');
+      if (ri) ri.disabled = st.enabledRooms.indexOf(rv) < 0;
+    }
 
     /* 把價格寫進畫面。
          data-price="3|4|5"   → 該房型每晚單價

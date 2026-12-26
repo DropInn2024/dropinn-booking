@@ -731,19 +731,19 @@
           <div style="max-width: 480px; margin: 0 auto">
             <div class="row-item" style="padding: 22px 0">
               <span class="row-label" style="color: var(--muted)">入住時間</span>
-              <span class="row-value-neutral">16:00 以後</span>
+              <span class="row-value-neutral"><span data-stay="checkIn">16:00</span> 以後</span>
             </div>
             <div class="row-item" style="padding: 22px 0">
               <span class="row-label" style="color: var(--muted)">退房時間</span>
-              <span class="row-value-neutral">11:00 以前</span>
+              <span class="row-value-neutral"><span data-stay="checkOut">11:00</span> 以前</span>
             </div>
             <div class="row-item" style="padding: 22px 0">
               <span class="row-label" style="color: var(--muted)">延遲退房</span>
-              <span class="row-value">$500 / 小時</span>
+              <span class="row-value">$<span data-stay="lateFee">500</span> / 小時</span>
             </div>
             <div class="row-item" style="padding: 22px 0">
               <span class="row-label" style="color: var(--muted)">小幫手時間</span>
-              <span class="row-value-neutral">10:00 – 21:00</span>
+              <span class="row-value-neutral" data-stay="helperHours">10:00 – 21:00</span>
             </div>
             <div style="margin-top: 32px; text-align: center">
               <p style="font-size: 13px; margin-bottom: 6px">* 延遲退房需提前告知確認。</p>
@@ -933,7 +933,7 @@
               <strong class="highlight">退款作業期限</strong>｜確認退款後，退款金額將於 30 日內退還至原匯款帳戶。
             </p>
             <p style="font-size: 13px; margin-bottom: 0">
-              <strong class="highlight">延遲退房</strong>｜退房時間為 11:00，如需延遲退房請提前告知。逾時退房將酌收 $500 元／小時作為損害賠償金。
+              <strong class="highlight">延遲退房</strong>｜退房時間為 <span data-stay="checkOut">11:00</span>，如需延遲退房請提前告知。<span data-stay-when="lateFee">逾時退房將酌收 $<span data-stay="lateFee">500</span> 元／小時作為損害賠償金。</span>
             </p>
           </div>
         </div>
@@ -965,5 +965,7 @@
     </footer>
 
     <script src="/ourpinkypromise/app.js"></script>
+      <!-- 入住時間、退房時間、延後退房費用由後台設定帶入，不再寫死在這頁 -->
+    <script src="/js/site-settings.js?v=20261226d"></script>
   </body>
 </html>

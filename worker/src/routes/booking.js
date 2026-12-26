@@ -10,6 +10,7 @@ import {
   futureClosures,
   openUntilFrom,
   pricing,
+  stayRules,
   readSettings,
   todayTW,
 } from './siteSettings.js';
@@ -290,14 +291,20 @@ export async function createBooking(request, env, ctx) {
   const rooms     = Number(body.rooms) || 3;
   const extraBeds = Number(body.extraBeds) || 0;
   const price     = await pricing(env);
+  const stay      = await stayRules(env);
   if (!price.rooms[rooms]) {
     return json({ success: false, error: '無效的房型選擇' }, 400);
+  }
+  /* 停賣的房型要擋在後端。前台不顯示就夠了是錯的 —— 舊分頁、快取的
+     JS、或直接打 API 都繞得過去，而那種訂單進來時房間其實不開放。 */
+  if (!stay.enabledRooms.includes(rooms)) {
+    return json({ success: false, error: '這個房型目前沒有開放預訂，請改選其他房型或加 LINE @dropinn 詢問。' }, 400);
   }
   // 加床只有 201、301 兩間可加，所以合法值只有 0/1/2。
   // 以前只有 Number() 沒有範圍檢查：送 -8 會讓每晚單價變成 14800-8000=6800，
   // 客人可以自己把價格改低而系統完全看不出來；送 99 則是灌出假的高價訂單。
-  if (!Number.isInteger(extraBeds) || extraBeds < 0 || extraBeds > 2) {
-    return json({ success: false, error: '加床數量只能是 0、1 或 2' }, 400);
+  if (!Number.isInteger(extraBeds) || extraBeds < 0 || extraBeds > stay.maxExtraBeds) {
+    return json({ success: false, error: `加床數量只能是 0 到 ${stay.maxExtraBeds}` }, 400);
   }
 
   // 開放訂房範圍（後台設定，預設往後 18 個月）。前端也會擋，但前端擋不住
@@ -454,6 +461,8 @@ export async function createBooking(request, env, ctx) {
 
   // ── 發信通知（ctx.waitUntil 確保 Worker 不提早 kill）───────────
   const orderForEmail = {
+    // _stay：入住／退房時間，信件樣板用它取代寫死的 16:00／11:00
+    _stay: stay,
     orderID, name: body.name, phone: body.phone, email: body.email || '',
     checkIn, checkOut, totalPrice, remainingBalance,
     notes: body.notes || '',

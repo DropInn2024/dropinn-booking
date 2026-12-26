@@ -584,8 +584,8 @@
         <div class="card">
           <div class="card-title">入住 · 退房</div>
           <div class="card-body">
-            入住 <strong>16:00</strong>　退房 <strong>11:00</strong
-            ><br />提早抵達或延遲退房，請提前告知小幫手，我們盡量配合。逾時退房將酌收 $500／小時損害賠償金。
+            入住 <strong data-stay="checkIn">16:00</strong>　退房 <strong data-stay="checkOut">11:00</strong
+            ><br />提早抵達或延遲退房，請提前告知小幫手，我們盡量配合。<span data-stay-when="lateFee">逾時退房將酌收 $<span data-stay="lateFee">500</span>／小時損害賠償金。</span>
           </div>
         </div>
 
@@ -941,6 +941,6 @@
   })();
 </script>
 
-  <script defer src="/js/site-settings.js?v=20261226"></script>
+  <script defer src="/js/site-settings.js?v=20261226d"></script>
 </body>
 </html>

@@ -13,6 +13,7 @@ import { json } from '../lib/utils.js';
 import { cancelLinkedTourOrders } from './tours.js';
 import { sendEmail } from '../lib/email.js';
 import { bookingConfirmHtml, cancellationHtml, thankYouHtml, adminStatusNotifyHtml } from '../lib/emailTemplates.js';
+import { stayRules } from './siteSettings.js';
 
 /* ── orders 表允許更新的欄位白名單 ─────────────────────────────────
    不允許動：orderID（主鍵）、timestamp（建立時間）。lastUpdated/updatedBy
@@ -238,9 +239,11 @@ export async function updateOrder(request, env, orderId, user, ctx) {
   const newStatus = body.status;
   const statusChanged = newStatus && newStatus !== String(exists.status || '');
   if (newStatus === '已付訂' || newStatus === '取消' || newStatus === '完成') {
-    const updated = await env.DB.prepare(
+    const _row = await env.DB.prepare(
       `SELECT * FROM orders WHERE orderID = ?`
     ).bind(orderId).first();
+    // _stay 讓信件印出後台設定的入住／退房時間，而不是寫死的 16:00／11:00
+    const updated = _row ? Object.assign({}, _row, { _stay: await stayRules(env) }) : _row;
 
     if (updated) {
       const adminEmail = env.ADMIN_NOTIFY_EMAIL;
