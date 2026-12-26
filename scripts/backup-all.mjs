@@ -68,7 +68,7 @@ console.log('備份到  ' + OUT + '\n');
 
 /* ── 2. .gitignore 擋掉的本地資料 ──────────────────────────── */
 const LOCAL = [
-  '_archive_local', '_scratch', '_exports', '_gas_archive', 'mockup',
+  '_archive_local', '_scratch', '_exports', 'mockup',
   'docs/_tour-data', '雫旅同業', '雫旅客報',
 ];
 {

@@ -57,7 +57,6 @@ rsync -a \
   --exclude='.claude/' \
   --exclude='_exports/' \
   --exclude='_archive_local/' \
-  --exclude='_gas_archive/' \
   --exclude='mockup/' \
   --exclude='docs/_snapshots/' \
   --exclude='docs/_tour-data/' \

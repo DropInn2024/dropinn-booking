@@ -5198,18 +5198,41 @@ function _bkMsg(id, text, ok) {
   el.className = 'text-xs ' + (ok === true ? 'text-emerald-600' : ok === false ? 'text-rose-600' : 'text-stone-400');
 }
 
+/* 開放範圍的狀態列。只顯示「開放到 X」不夠 —— 使用者看不出那是自己填的
+   還是系統自動算的，也看不出快到期了。剩不到 60 天跳橘字，過期跳紅字。 */
+function _renderOpenUntil(d) {
+  var el = document.getElementById('setOpenUntil');
+  if (!el) return;
+  var days = Math.round((Date.parse(d.openUntil) - Date.parse(d.today)) / 86400000);
+
+  if (d.openExpired) {
+    el.textContent = '⚠️ 你填的日期已經過了，現在自動開放到 ' + d.openUntil +
+                     '（往後 18 個月）。要改請填新日期，或按清空維持自動。';
+    el.className = 'text-xs text-rose-600 mt-2';
+    return;
+  }
+  if (d.openMode === 'auto') {
+    el.textContent = '自動模式：開放到 ' + d.openUntil + '（往後 18 個月，每天往後推，不會過期）';
+    el.className = 'text-xs text-stone-400 mt-2';
+    return;
+  }
+  el.textContent = '開放到 ' + d.openUntil + '，還剩 ' + days + ' 天' +
+                   (days < 60 ? ' —— 快到了，記得往後延或清空改回自動' : '');
+  el.className = 'text-xs mt-2 ' + (days < 60 ? 'text-amber-600' : 'text-stone-400');
+}
+
 async function loadBookingSettings() {
   try {
     var d = await _nfyFetch('GET', '/api/admin/settings');
     if (!d || !d.success) throw new Error(d && d.error ? d.error : '讀取失敗');
 
     document.getElementById('setBankInfo').value   = d.bankInfo || '';
-    document.getElementById('setOpenMonths').value = d.openMonths || 18;
+    document.getElementById('setOpenUntilInput').value = d.openUntilInput || '';
     document.getElementById('setFwYear').value     = (d.fireworks && d.fireworks.year)   || '';
     document.getElementById('setFwSeason').value   = (d.fireworks && d.fireworks.season) || '';
     document.getElementById('setFwUrl').value      = (d.fireworks && d.fireworks.url)    || '';
 
-    document.getElementById('setOpenUntil').textContent = d.openUntil ? '＝ 開放到 ' + d.openUntil : '';
+    _renderOpenUntil(d);
 
     // 分辨「資料庫沒設、正在吃舊的 Cloudflare secret」和「真的空白」。
     // 兩者畫面上都是有字或沒字，看不出來，但意義差很多：前者改了這裡才會生效。
@@ -5233,8 +5256,8 @@ async function saveBookingSettings() {
   _bkMsg('bookingSettingsMsg', '儲存中…');
   try {
     var d = await _nfyFetch('POST', '/api/admin/settings', {
-      bankInfo:   document.getElementById('setBankInfo').value,
-      openMonths: document.getElementById('setOpenMonths').value,
+      bankInfo:  document.getElementById('setBankInfo').value,
+      openUntil: document.getElementById('setOpenUntilInput').value,
       fireworks: {
         year:   document.getElementById('setFwYear').value,
         season: document.getElementById('setFwSeason').value,
@@ -5242,7 +5265,7 @@ async function saveBookingSettings() {
       },
     });
     if (!d || !d.success) throw new Error(d && d.error ? d.error : '儲存失敗');
-    document.getElementById('setOpenUntil').textContent = d.openUntil ? '＝ 開放到 ' + d.openUntil : '';
+    _renderOpenUntil(d);
     _bkMsg('bookingSettingsMsg', '已儲存', true);
     document.getElementById('setBankHint').textContent = '';
     // 客人端快取 6 小時，所以改完不會馬上看到。講清楚免得以為沒存成功。
@@ -5345,6 +5368,11 @@ async function removeClosure(from, to) {
   if (save) save.addEventListener('click', saveBookingSettings);
   var add = document.getElementById('addClosureBtn');
   if (add) add.addEventListener('click', addClosure);
+  var clr = document.getElementById('clearOpenUntilBtn');
+  if (clr) clr.addEventListener('click', function () {
+    document.getElementById('setOpenUntilInput').value = '';
+    _bkMsg('bookingSettingsMsg', '清空了，按「儲存設定」後會回到自動模式');
+  });
 
   // 「解除」按鈕是動態產生的 → 事件委派。綁在 list 容器上而不是 document，
   // 容器重畫不影響監聽器。

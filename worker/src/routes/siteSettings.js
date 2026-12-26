@@ -16,6 +16,10 @@ import { json, normalizeDate } from '../lib/utils.js';
    前端畫面破掉，而設定頁是偶爾才進去的地方，破掉不會馬上被發現。 */
 const DEFAULTS = {
   bank_transfer_info:  '',
+  // 空字串＝自動：往後 AUTO_MONTHS 個月滾動。填了日期就以那天為準。
+  // 用「留空＝自動」而不是兩個欄位，是因為設定頁只需要一個控制項：
+  // 要自由就填日期，不想管就留空，不會有「現在到底哪個生效」的問題。
+  booking_open_until:  '',
   booking_open_months: '18',
   fireworks_year:      '2027',
   fireworks_season:    '5/3 – 7/1',
@@ -56,12 +60,25 @@ export function todayTW() {
   return new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10);
 }
 
+/* 實際開放到哪一天。手填的日期優先，沒填就滾動。
+
+   手填的日期過期了不會把網站關死 —— 那正是這次要修的毛病（「只能訂今年」
+   到了十二月就一天都訂不到，而且畫面上看不出來）。過期就回到自動滾動，
+   後台會跳紅字提醒，但客人永遠訂得到房間。 */
+export function resolveOpenUntil(settings) {
+  const auto = openUntilFrom(todayTW(), settings.booking_open_months);
+  const manual = String(settings.booking_open_until || '').slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(manual)) return { until: auto, mode: 'auto', expired: false };
+  if (manual < todayTW()) return { until: auto, mode: 'auto', expired: true, manual };
+  return { until: manual, mode: 'manual', expired: false };
+}
+
 /* 給 booking.js / tours.js 用：這個日期是否超出開放範圍。 */
 export async function beyondBookingWindow(env, ymd) {
   const day = String(ymd || '').slice(0, 10);
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) return false;   // 格式問題交給呼叫端擋
   const s = await readSettings(env);
-  return day > openUntilFrom(todayTW(), s.booking_open_months);
+  return day > resolveOpenUntil(s).until;
 }
 
 /* 匯款帳號：先讀資料庫，沒設才回退到舊的 Cloudflare secret。
@@ -132,8 +149,7 @@ export async function getPublicSettings(_request, env) {
       url:    s.fireworks_url,
     },
     booking: {
-      openUntil:  openUntilFrom(todayTW(), s.booking_open_months),
-      openMonths: Number(s.booking_open_months) || 18,
+      openUntil: resolveOpenUntil(s).until,
     },
   });
 }
@@ -146,8 +162,12 @@ export async function getAdminSettings(_request, env) {
     bankInfo:    await bankTransferInfo(env),
     bankFromEnv: !(await env.DB.prepare('SELECT value FROM site_config WHERE key = ?')
       .bind('bank_transfer_info').first()),
-    openMonths:  Number(s.booking_open_months) || 18,
-    openUntil:   openUntilFrom(todayTW(), s.booking_open_months),
+    openUntilInput: s.booking_open_until || '',   // 欄位裡該顯示什麼（可能是空的）
+    ...(function () {
+      const r = resolveOpenUntil(s);
+      return { openUntil: r.until, openMode: r.mode, openExpired: !!r.expired };
+    })(),
+    today: todayTW(),
     fireworks:   {
       year:   s.fireworks_year,
       season: s.fireworks_season,
@@ -170,9 +190,10 @@ export async function setAdminSettings(request, env) {
   };
 
   if (typeof body.bankInfo === 'string')         put('bank_transfer_info', body.bankInfo.trim().slice(0, 500));
-  if (body.openMonths != null) {
-    const n = Math.max(1, Math.min(120, parseInt(body.openMonths, 10) || 18));
-    put('booking_open_months', n);
+  if (typeof body.openUntil === 'string') {
+    const v = body.openUntil.trim().slice(0, 10);
+    // 空＝回到自動。不是日期格式就當空，不要存半截字串進去。
+    put('booking_open_until', /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
   }
   if (body.fireworks && typeof body.fireworks === 'object') {
     const f = body.fireworks;
