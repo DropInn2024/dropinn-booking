@@ -13,7 +13,11 @@
 
   var PER_PERSON = 100;   // 耗材＋毛巾被單清洗，每人
   var PER_NIGHT  = 100;   // 電，每晚
-  var DEFAULT_PRICE = { 3: 10800, 4: 12800, 5: 14800 };
+  /* 模型的預設房價跟著後台設定走。必須是函式 —— 設定是非同步抓回來的，
+   在載入當下取值會永遠拿到後備值，等於什麼都沒改。 */
+function DEFAULT_PRICE() {
+  return (typeof NFY_PRICE === 'function') ? NFY_PRICE().rooms : { 3: 10800, 4: 12800, 5: 14800 };
+}
   var DEFAULT_HK    = { 3: 2400,  4: 2810,  5: 3257  };   // API 沒資料時的退路
 
   var data = null;        // 後端回傳的基礎資料
@@ -22,7 +26,7 @@
 
   function defaults() {
     return {
-      prices: { 3: 10800, 4: 12800, 5: 14800 },
+      prices: Object.assign({}, DEFAULT_PRICE()),
       nightDiscount: 500,        // 每晚折扣（只套前兩晚）
       thirdNight: 60,            // 淡季第三晚收原價的 %
       ladder: false,             // 旺季是否用階梯定價
@@ -45,7 +49,7 @@
     var t = hi === lo ? 0 : (rooms - lo) / (hi - lo);
     return pick(lo) * (1 - t) + pick(hi) * t;
   }
-  function priceOf(rooms) { return blend(rooms, function (r) { return Number(A.prices[r]) || DEFAULT_PRICE[r]; }); }
+  function priceOf(rooms) { return blend(rooms, function (r) { return Number(A.prices[r]) || DEFAULT_PRICE()[r]; }); }
   function hkOf(rooms) {
     return blend(rooms, function (r) {
       var v = data && data.housekeeping ? data.housekeeping[r] : null;
@@ -304,7 +308,7 @@
         data = r;
         A = Object.assign(defaults(), r.assumptions || {});
         A.months = A.months || {};
-        A.prices = Object.assign({ 3: 10800, 4: 12800, 5: 14800 }, A.prices || {});
+        A.prices = Object.assign({}, DEFAULT_PRICE(), A.prices || {});
         dirty = false;
         syncControls(); render();
       })

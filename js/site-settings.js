@@ -52,8 +52,37 @@
     return (s && s.booking && s.booking.openUntil) || fallbackMax();
   };
 
+  /* 房價。設定還沒回來時用這組後備值 —— 和後端 DEFAULTS 一致。
+     這是整個前台唯一該讀價格的地方：以前同一組數字在程式裡寫了 13 次，
+     漲價漏改一處，客人看到的金額就會和後端實收的不一樣。
+     後端仍然自己算一次，前台這份只負責顯示，所以就算這裡是舊的，
+     也只會「看到的和收到的不同」，不會真的收錯錢。 */
+  var FALLBACK_PRICING = { rooms: { 3: 10800, 4: 12800, 5: 14800 }, extraBed: 1000, depositRate: 30 };
+
+  window.roomPricing = function () {
+    var s = window.SITE_SETTINGS;
+    return (s && s.pricing) || FALLBACK_PRICING;
+  };
+
   function apply(settings) {
     window.SITE_SETTINGS = settings;
+
+    /* 把價格寫進畫面。
+         data-price="3|4|5"   → 該房型每晚單價
+         data-price="extraBed" → 加床價
+         data-price="deposit"  → 訂金百分比
+       一律用 toLocaleString 加千分位，和頁面其他金額的寫法一致。 */
+    var p = (settings && settings.pricing) || FALLBACK_PRICING;
+    var priceNodes = document.querySelectorAll('[data-price]');
+    for (var k = 0; k < priceNodes.length; k++) {
+      var pe = priceNodes[k];
+      var kind = pe.getAttribute('data-price');
+      var v = kind === 'extraBed' ? p.extraBed
+            : kind === 'deposit'  ? p.depositRate
+            : p.rooms[kind];
+      if (v === undefined || v === null) continue;
+      pe.textContent = kind === 'deposit' ? String(v) : Number(v).toLocaleString();
+    }
 
     // 租車／行程／船票的日期欄位：把 max 換成實際開放到的那天。
     // 這些欄位以前寫死「今年底」，所以就算後端開放了跨年度，

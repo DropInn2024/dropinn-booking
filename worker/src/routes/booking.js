@@ -9,6 +9,7 @@ import {
   closedNightsBetween,
   futureClosures,
   openUntilFrom,
+  pricing,
   readSettings,
   todayTW,
 } from './siteSettings.js';
@@ -21,17 +22,19 @@ import {
    加床（201、301 限定）：每床每晚 1,000
    前端傳 rooms (3/4/5) 與 extraBeds (0/1/2)，後端自行算總額。
 ────────────────────────────────────────────────────────────────── */
-const ROOM_PRICES = { 3: 10800, 4: 12800, 5: 14800 };
-const EXTRA_BED_PRICE = 1000;
-
-function calcOriginalTotal(rooms, extraBeds, checkIn, checkOut) {
-  const nightly = ROOM_PRICES[Number(rooms)];
+/* 房價現在存在 site_config，由後台設定，pricing(env) 讀出來。
+   這裡是整個系統唯一真正決定「收多少錢」的地方 —— 前台報價、後台估價
+   都只是顯示，以這裡算出來的為準。
+   以前同一組數字在程式裡寫了 13 次，漲價漏改一處，客人看到的金額就會
+   和實收金額不一樣，而且不會有任何錯誤訊息。 */
+function calcOriginalTotal(price, rooms, extraBeds, checkIn, checkOut) {
+  const nightly = price.rooms[Number(rooms)];
   if (!nightly) return 0;                         // 無效房型 → 0（後面會被擋）
   const nights = Math.round(
     (new Date(checkOut) - new Date(checkIn)) / 86400000
   );
   if (nights <= 0) return 0;
-  return (nightly + Number(extraBeds || 0) * EXTRA_BED_PRICE) * nights;
+  return (nightly + Number(extraBeds || 0) * price.extraBed) * nights;
 }
 
 /* ── 工具 ─────────────────────────────────────────────────────────── */
@@ -286,7 +289,8 @@ export async function createBooking(request, env, ctx) {
   // 否則房型無效時 return，卻已寫入 booking_locks → 留下孤兒鎖把日期永久卡死（cron 只在訂單取消時釋放）。
   const rooms     = Number(body.rooms) || 3;
   const extraBeds = Number(body.extraBeds) || 0;
-  if (!ROOM_PRICES[rooms]) {
+  const price     = await pricing(env);
+  if (!price.rooms[rooms]) {
     return json({ success: false, error: '無效的房型選擇' }, 400);
   }
   // 加床只有 201、301 兩間可加，所以合法值只有 0/1/2。
@@ -316,7 +320,7 @@ export async function createBooking(request, env, ctx) {
              '），請改選其他日期或透過 LINE（@dropinn）詢問。',
     }, 409);
   }
-  const originalTotal = calcOriginalTotal(rooms, extraBeds, checkIn, checkOut);
+  const originalTotal = calcOriginalTotal(price, rooms, extraBeds, checkIn, checkOut);
   if (originalTotal <= 0) {
     return json({ success: false, error: '計價失敗，請確認入住/退房日期' }, 400);
   }
@@ -492,7 +496,7 @@ export async function createBooking(request, env, ctx) {
     success: true,
     orderID,
     bookingId: orderID,
-    depositAmount: Math.round(totalPrice * 0.3),
+    depositAmount: Math.round(totalPrice * price.depositRate / 100),
     bankInfo: await bankTransferInfo(env),
   });
 }
@@ -589,8 +593,9 @@ export async function lookupBooking(request, env) {
     return json({ success: false, error: '查無資料，請確認姓名與電話是否正確' }, 404);
   }
 
-  // 先取一次匯款帳號，map 裡不能 await
+  // 先取一次匯款帳號與訂金比例，map 裡不能 await
   const bankInfoText = await bankTransferInfo(env);
+  const lookupPrice  = await pricing(env);
 
   const orders = matched.map((order) => ({
     orderID: order.orderID,
@@ -603,7 +608,7 @@ export async function lookupBooking(request, env) {
     totalPrice: order.totalPrice,
     paidDeposit: order.paidDeposit,
     remainingBalance: order.remainingBalance,
-    depositDue: Math.round(Number(order.totalPrice || 0) * 0.3),
+    depositDue: Math.round(Number(order.totalPrice || 0) * lookupPrice.depositRate / 100),
     // 洽談中才附匯款資訊（弄丟成功畫面的客人可再查到帳號）
     bankInfo: order.status === '洽談中' ? bankInfoText : '',
   }));

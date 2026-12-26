@@ -107,12 +107,18 @@ var boundaryDates  = []; // 每筆訂單的 checkIn 日：可作退房終點，�
 var noCheckInDates = []; // MIN_STAY 約束日：不可作入住起點，但可被範圍掃描穿越
 var _currentStep = 1;
 
-// 基礎房價（每晚，以後台為準）
-var basePrices = {
-  3: 10800, // 3 間 / 6 人
-  4: 12800, // 4 間 / 8 人
-  5: 14800, // 5 間 / 10 人
-};
+/* 房價一律問 site-settings.js，那裡的值來自後台設定，和後端收費同一份。
+   以前這裡是一份獨立的硬編碼複本 —— 漲價時只要漏改這裡，客人在網站上
+   看到的金額就會和確認信、和實際收費不一樣，而且完全不會報錯。
+   window.roomPricing() 自己帶後備值，所以設定還沒載完也不會壞。 */
+function basePriceOf(rooms) {
+  var p = window.roomPricing ? window.roomPricing() : { rooms: { 3: 10800, 4: 12800, 5: 14800 } };
+  return p.rooms[rooms];
+}
+function extraBedPriceOf() {
+  var p = window.roomPricing ? window.roomPricing() : { extraBed: 1000 };
+  return p.extraBed;
+}
 
 // 月份切換 — 跟後台一致：「← [月\n年 緊貼] →」同一列
 var bookingSection = document.getElementById('booking');
@@ -638,7 +644,7 @@ function getBookingPriceBreakdown() {
   var roomsRadio = document.querySelector('input[name="rooms"]:checked');
   if (!roomsRadio) return null;
   var roomValue = roomsRadio.value;
-  var basePrice = basePrices[roomValue];
+  var basePrice = basePriceOf(roomValue);
   if (basePrice == null) return null;
   var extraBedRadio = document.querySelector('input[name="extraBeds"]:checked');
   var extraBeds = extraBedRadio ? parseInt(extraBedRadio.value, 10) : 0;
@@ -907,10 +913,10 @@ function submitBooking() {
   var emailEl = document.getElementById('guestEmail');
   var email = emailEl ? emailEl.value.trim() : '';
   var roomValue = parseInt(document.querySelector('input[name="rooms"]:checked').value);
-  var packagePrice = basePrices[roomValue] || 10800;
+  var packagePrice = basePriceOf(roomValue);
   var extraBedsEl = document.querySelector('input[name="extraBeds"]:checked');
   var extraBeds = extraBedsEl ? parseInt(extraBedsEl.value) : 0;
-  var extraBedPrice = 1000;
+  var extraBedPrice = extraBedPriceOf();
   var couponEl = document.getElementById('couponCode');
   var discountCode = couponEl ? couponEl.value.trim() : '';
   var originalTotal = packagePrice * nights + extraBeds * extraBedPrice * nights;

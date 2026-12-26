@@ -1,3 +1,22 @@
+/* ── 房價：唯一來源 ──────────────────────────────────────────────
+   後台本來有 9 份各自獨立的房價複本（淡旺季分析、手動建單估價、
+   改房數重算、兩處報表試算、model-admin 三處）。加上前台和後端，
+   同一組數字在程式裡寫了 13 次 —— 漲價要 13 個地方一起改，漏一個
+   就會出現「客人看到的」和「實際收的」不一樣，而且不會報錯。
+   現在一律走 NFY_PRICE()，值來自公開設定 API（和後端收費同一份）。
+   API 還沒回來時用後備值，和後端 DEFAULTS 一致。 */
+var _nfyPricing = null;
+var NFY_PRICE_FALLBACK = { rooms: { 3: 10800, 4: 12800, 5: 14800 }, extraBed: 1000, depositRate: 30 };
+function NFY_PRICE() { return _nfyPricing || NFY_PRICE_FALLBACK; }
+function NFY_RATE(rooms) { return NFY_PRICE().rooms[rooms]; }
+(function loadNfyPricing() {
+  // 公開端點，不需要權限；失敗就沿用後備值，不讓後台整頁壞掉
+  fetch('/api/site/settings')
+    .then(function (r) { return r.json(); })
+    .then(function (d) { if (d && d.success && d.pricing) _nfyPricing = d.pricing; })
+    .catch(function () {});
+})();
+
 // rehash 20260527 — force CF Pages re-upload (skip-because-hash-matches bug)
 window.FRONTEND_CONFIG =
   window.FRONTEND_CONFIG || (typeof FRONTEND_CONFIG !== 'undefined' ? FRONTEND_CONFIG : {});
@@ -2261,7 +2280,7 @@ function _viewBtn(v, label, on, hint) {
 /* 淡季折扣試算：回答「折多少才有感」。
    關鍵前提 —— 淡季本來幾乎 0 單，折扣沒有「本來就會來的客人被白折」的損失
    （那是旺季才有的問題）。所以判斷標準只有一個：折後單價要高過變動成本。 */
-var _LS_STD = { 3: 10800, 4: 12800, 5: 14800 };   // 標準房價／晚，與 index.html 一致
+function _LS_STD_OF(r) { return NFY_RATE(r); }   // 標準房價／晚，與前台同一份
 
 function _renderLowSeasonPanel(cmPerOrder) {
   if (!cmPerOrder) return '';
@@ -2326,7 +2345,7 @@ function _bindLowSeasonCalc(varPerOrder) {
     var n      = Math.max(0, parseInt($('lsOrders').value, 10) || 0);
     var vc     = vInput ? Math.max(0, parseInt(vInput.value, 10) || 0) : varPerOrder;
 
-    var std   = _LS_STD[rooms] || 12800;
+    var std   = _LS_STD_OF(rooms) || 0;
     var stdT  = std * nights;
     var payT  = Math.max(0, (std - cut) * nights);
     var save  = stdT - payT;
@@ -3435,7 +3454,7 @@ function renderOrderDetail(order, costRow) {
   if (currentOrder && currentOrder.status === '取消') renderCancelFeeHint(currentOrder);
 }
 
-var ROOM_RATES_ADMIN = { 3: 10800, 4: 12800, 5: 14800 };
+
 
 // 改房型/床/日期時重算標準售價。initOnly=true 只更新提示、不覆寫欄位（開窗時用）。
 function recalcStandardPrice(initOnly) {
@@ -3451,7 +3470,7 @@ function recalcStandardPrice(initOnly) {
   if (!(nights > 0)) return;
   var rooms = parseInt(roomsEl.value, 10);
   var beds  = parseInt(bedsEl.value, 10) || 0;
-  var std   = ((ROOM_RATES_ADMIN[rooms] || 10800) + beds * 1000) * nights;
+  var std   = ((NFY_RATE(rooms) || 0) + beds * NFY_PRICE().extraBed) * nights;
 
   if (initOnly === true) {
     // 開窗時比對「存檔原價」與「依房型／加床／晚數算出的標準價」。
@@ -3624,8 +3643,8 @@ async function saveOrder() {
 
   // ── 價格計算（用表單上的值，不管有沒有改）──
   const nights = Math.ceil((new Date(newCheckOut) - new Date(newCheckIn)) / 86400000);
-  const WHOLE_HOUSE_RATES = { 3: 10800, 4: 12800, 5: 14800 };
-  const basePrice  = WHOLE_HOUSE_RATES[newRooms] || 10800;
+  
+  const basePrice  = NFY_RATE(newRooms) || 0;
   const extraPrice = newExtraBeds * 1000;
   // 欄位清空或亂 key → parseInt 是 NaN，JSON 會變 null 寫壞資料庫；一律 fallback 用房型重算
   const typedTotal = editTotalEl ? parseInt(editTotalEl.value, 10) : NaN;
@@ -3733,7 +3752,7 @@ async function showLineNotification(orderID) {
 }
 
 function computeAddOrderSuggestedTotal() {
-  var prices = { 3: 10800, 4: 12800, 5: 14800 };
+  var prices = NFY_PRICE().rooms;
   var ci = document.getElementById('addCheckIn').value;
   var co = document.getElementById('addCheckOut').value;
   var rooms = parseInt(document.getElementById('addRooms').value, 10) || 3;
@@ -3943,7 +3962,7 @@ async function submitAddOrder() {
   const agencyName = document.getElementById('addAgencyName').value.trim();
   const housekeepingNote = document.getElementById('addHousekeepingNote').value.trim();
   const internalNotes = document.getElementById('addInternalNotes').value.trim();
-  const prices = { 3: 10800, 4: 12800, 5: 14800 };
+  const prices = NFY_PRICE().rooms;
   const nights = Math.ceil((new Date(checkOut) - new Date(checkIn)) / 86400000);
   const packagePrice = prices[rooms] || 10000;
   const extraBedPrice = extraBeds * 1000;
@@ -5233,6 +5252,17 @@ async function loadBookingSettings() {
     document.getElementById('setFwSeason').value   = (d.fireworks && d.fireworks.season) || '';
     document.getElementById('setFwUrl').value      = (d.fireworks && d.fireworks.url)    || '';
 
+    // 房價。順便更新本頁的共用價格，不用等那支 fetch 回來。
+    var p = d.pricing || {};
+    if (p.rooms) {
+      document.getElementById('setPrice3').value = p.rooms[3];
+      document.getElementById('setPrice4').value = p.rooms[4];
+      document.getElementById('setPrice5').value = p.rooms[5];
+    }
+    document.getElementById('setExtraBed').value    = p.extraBed;
+    document.getElementById('setDepositRate').value = p.depositRate;
+    if (p.rooms) _nfyPricing = p;
+
     _renderOpenUntil(d);
 
     // 分辨「資料庫沒設、正在吃舊的 Cloudflare secret」和「真的空白」。
@@ -5253,7 +5283,41 @@ async function loadBookingSettings() {
   }
 }
 
+/* 手滑防呆。後端的上限放到 200000，因為「多少才算離譜」沒有客觀答案 ——
+   真要漲價就該讓他漲。但打錯一個 0（14800 → 148000）同樣落在範圍內，
+   而且錯的話客人會直接看到十倍價格。所以在這裡攔：只要某個價格變動
+   超過一半，就把「從多少改成多少」念出來讓他確認。
+   擋的是手滑，不是合理的調整。 */
+function _priceSanityOk(oldP, newP) {
+  if (!oldP || !oldP.rooms) return true;   // 沒有舊值可比就不攔
+  var out = [];
+  var check = function (label, before, after) {
+    before = Number(before); after = Number(after);
+    if (!Number.isFinite(before) || !Number.isFinite(after) || before <= 0) return;
+    if (after > before * 1.5 || after < before * 0.5) {
+      out.push('・' + label + '：' + before.toLocaleString() + ' → ' + after.toLocaleString());
+    }
+  };
+  check('3 間', oldP.rooms[3], newP.rooms[3]);
+  check('4 間', oldP.rooms[4], newP.rooms[4]);
+  check('5 間', oldP.rooms[5], newP.rooms[5]);
+  check('加床', oldP.extraBed, newP.extraBed);
+  if (!out.length) return true;
+  return confirm('這幾項價格變動超過一半，確定嗎？\n\n' + out.join('\n')
+               + '\n\n存下去之後客人看到的報價和實際收費會立刻跟著變。');
+}
+
 async function saveBookingSettings() {
+  var _newPricing = {
+    rooms: {
+      3: document.getElementById('setPrice3').value,
+      4: document.getElementById('setPrice4').value,
+      5: document.getElementById('setPrice5').value,
+    },
+    extraBed:    document.getElementById('setExtraBed').value,
+    depositRate: document.getElementById('setDepositRate').value,
+  };
+  if (!_priceSanityOk(_nfyPricing, _newPricing)) return;
   _bkMsg('bookingSettingsMsg', '儲存中…');
   try {
     var d = await _nfyFetch('POST', '/api/admin/settings', {
@@ -5264,9 +5328,11 @@ async function saveBookingSettings() {
         season: document.getElementById('setFwSeason').value,
         url:    document.getElementById('setFwUrl').value,
       },
+      pricing: _newPricing,
     });
     if (!d || !d.success) throw new Error(d && d.error ? d.error : '儲存失敗');
     _renderOpenUntil(d);
+    if (d.pricing && d.pricing.rooms) _nfyPricing = d.pricing;
     _bkMsg('bookingSettingsMsg', '已儲存', true);
     document.getElementById('setBankHint').textContent = '';
     // 客人端快取 6 小時，所以改完不會馬上看到。講清楚免得以為沒存成功。

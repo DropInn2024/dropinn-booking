@@ -24,9 +24,44 @@ const DEFAULTS = {
   fireworks_year:      '2027',
   fireworks_season:    '5/3 – 7/1',
   fireworks_url:       'https://penghutravel.com/',
+  /* 房價。本來同一組數字在程式裡各自寫了 13 次（後端收費、前台報價、
+     後台估價、報表試算…），漲價要 13 個地方一起改，漏一個就會變成
+     「客人看到的金額」和「實際收的金額」不一樣，而且不會報錯。 */
+  room_price_3:        '10800',
+  room_price_4:        '12800',
+  room_price_5:        '14800',
+  extra_bed_price:     '1000',
+  // 訂金佔總價的比例。法定上限 30%（三日以上連續假日可到 50%）。
+  deposit_rate:        '30',
 };
 
 const KEYS = Object.keys(DEFAULTS);
+
+/* 房價表。一律從這裡取 —— 後端算錢、公開 API、後台估價共用同一份，
+   所以不會出現「哪一份才對」的問題。
+   值進資料庫時已經驗過，但這裡仍然防一次：壞掉就退回預設值，
+   寧可用舊價也不要算出 0 元或 NaN 的訂單。 */
+export function pricingFrom(settings) {
+  const num = (v, fallback) => {
+    const n = Math.trunc(Number(v));
+    return Number.isFinite(n) && n > 0 ? n : fallback;
+  };
+  const rate = Math.trunc(Number(settings.deposit_rate));
+  return {
+    rooms: {
+      3: num(settings.room_price_3, 10800),
+      4: num(settings.room_price_4, 12800),
+      5: num(settings.room_price_5, 14800),
+    },
+    extraBed: num(settings.extra_bed_price, 1000),
+    // 0 是有意義的值（完全不收訂金），所以不能用 num() 的 > 0 判斷
+    depositRate: Number.isFinite(rate) && rate >= 0 && rate <= 100 ? rate : 30,
+  };
+}
+
+export async function pricing(env) {
+  return pricingFrom(await readSettings(env));
+}
 
 /* 一次把全部設定讀出來，缺的補預設值。 */
 export async function readSettings(env) {
@@ -151,6 +186,10 @@ export async function getPublicSettings(_request, env) {
     booking: {
       openUntil: resolveOpenUntil(s).until,
     },
+    /* 價格也公開 —— 前台報價必須和後端收費是同一份數字，
+       不然客人看到的金額和實際收的會不一樣。這不是祕密資訊，
+       首頁本來就印著房價。 */
+    pricing: pricingFrom(s),
   });
 }
 
@@ -168,6 +207,7 @@ export async function getAdminSettings(_request, env) {
       return { openUntil: r.until, openMode: r.mode, openExpired: !!r.expired };
     })(),
     today: todayTW(),
+    pricing: pricingFrom(s),
     fireworks:   {
       year:   s.fireworks_year,
       season: s.fireworks_season,
@@ -195,6 +235,36 @@ export async function setAdminSettings(request, env) {
     // 空＝回到自動。不是日期格式就當空，不要存半截字串進去。
     put('booking_open_until', /^\d{4}-\d{2}-\d{2}$/.test(v) ? v : '');
   }
+  /* 房價。拒絕而不是默默修正 —— 打錯一個 0 就是十倍價格，
+     與其存進去再讓客人看到 148,000，不如當場退回去讓老闆重填。 */
+  if (body.pricing && typeof body.pricing === 'object') {
+    const p = body.pricing;
+    for (const k of ['3', '4', '5']) {
+      if (p.rooms && p.rooms[k] !== undefined) {
+        const v = Math.trunc(Number(p.rooms[k]));
+        if (!Number.isFinite(v) || v <= 0 || v > 200000) {
+          return json({ success: false, error: k + ' 間房的價格要介於 1 到 200000' }, 400);
+        }
+        put('room_price_' + k, v);
+      }
+    }
+    if (p.extraBed !== undefined) {
+      const v = Math.trunc(Number(p.extraBed));
+      if (!Number.isFinite(v) || v < 0 || v > 20000) {
+        return json({ success: false, error: '加床價要介於 0 到 20000' }, 400);
+      }
+      put('extra_bed_price', v);
+    }
+    if (p.depositRate !== undefined) {
+      const v = Math.trunc(Number(p.depositRate));
+      // 法定上限 30%，連續假日 50%。超過就是違法，直接擋。
+      if (!Number.isFinite(v) || v < 0 || v > 50) {
+        return json({ success: false, error: '訂金比例要介於 0 到 50（法定上限 30%，三日以上連續假日 50%）' }, 400);
+      }
+      put('deposit_rate', v);
+    }
+  }
+
   if (body.fireworks && typeof body.fireworks === 'object') {
     const f = body.fireworks;
     if (typeof f.year   === 'string') put('fireworks_year',   f.year.trim().slice(0, 10));
@@ -344,6 +414,7 @@ const GUEST_EMAILS = [
 export async function getGuestView(request, env) {
   const s = await readSettings(env);
   const win = resolveOpenUntil(s);
+  const price = pricingFrom(s);
 
   // 關房日（只看今天以後，過去的不用管）
   let closed = [];
@@ -356,19 +427,23 @@ export async function getGuestView(request, env) {
   const items = [
     {
       group: '房價與金額', label: '整棟房價／晚',
-      value: '3 間 10,800　4 間 12,800　5 間 14,800',
-      editable: false, where: 'worker/src/routes/booking.js:24',
-      note: '同一份價格表在程式裡有 11 份複本（前台報價、日曆、後台估算各一份）。漲價要一起改，不然客人看到的和實收的會不一樣。',
+      value: '3 間 ' + price.rooms[3].toLocaleString()
+           + '　4 間 ' + price.rooms[4].toLocaleString()
+           + '　5 間 ' + price.rooms[5].toLocaleString(),
+      editable: true, key: 'room_price_3',
+      note: '改一次，客人看到的報價、後端實際收費、後台估價會同時跟著變。',
     },
     {
-      group: '房價與金額', label: '加床／床／晚', value: '1,000',
-      editable: false, where: 'worker/src/routes/booking.js:25',
+      group: '房價與金額', label: '加床／床／晚',
+      value: price.extraBed.toLocaleString(),
+      editable: true, key: 'extra_bed_price',
       note: '限 201、301 兩間，每筆最多 2 床。',
     },
     {
-      group: '房價與金額', label: '訂金比例', value: '總價的 30%',
-      editable: false, where: 'worker/src/routes/booking.js:495',
-      note: '法定上限就是 30%（三日以上連續假日可到 50%）。',
+      group: '房價與金額', label: '訂金比例',
+      value: '總價的 ' + price.depositRate + '%',
+      editable: true, key: 'deposit_rate',
+      note: '法定上限 30%（三日以上連續假日可到 50%），填超過 50 會被擋。',
     },
     {
       group: '匯款', label: '匯款帳號',
