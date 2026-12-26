@@ -202,7 +202,7 @@ let SPOTS = [
     transport:'ferry', ferry:{ harborId:'nanhai', minutes:50, note:'南海遊客中心搭船約 50 分鐘' } },
   { id:'a15', type:'attraction', cat:'景點', name:'虎井嶼', area:'馬公', rating:2, note:'馬公搭船僅20分鐘，卻像走進另一個世界。島上貓咪成群自在漫步，玄武岩石巷靜謐迷人，也是熱門浮潛景點。', feature:'貓島、玄武岩石巷、浮潛', tags:['#離島','#貓島','#浮潛','#南海'], lat:23.5358, lng:119.5028, status:'open', expertReviews:[],
     transport:'ferry', ferry:{ harborId:'nanhai', minutes:20, note:'南海遊客中心搭船約 20 分鐘' } },
-  { id:'a13', type:'attraction', cat:'景點', name:'澎湖灣花火節', area:'馬公', rating:3, note:'每年約 {{花火季}}舉辦。夜晚花火倒映在海面上，是澎湖夏天最大盛事。', feature:'花火節、夜景', tags:['#活動','#季節限定','#必去'], lat:23.5642, lng:119.5785, status:'open', expertReviews:[] },
+  { id:'a13', type:'attraction', cat:'景點', name:'澎湖灣花火節', area:'馬公', rating:3, note:'{{花火年}} 年 {{花火季}} 舉辦。夜晚花火倒映在海面上，是澎湖夏天最大盛事。', feature:'花火節、夜景', tags:['#活動','#季節限定','#必去'], lat:23.5642, lng:119.5785, status:'open', expertReviews:[] },
 ];
 
 // ── Category icon + gradient mapping ──
@@ -1536,18 +1536,20 @@ function locateUser() {
    改成 {{花火季}} 佔位字，由 /js/site-settings.js 從後台設定帶入。 */
 function fillSeasonTokens() {
   const f = (window.SITE_SETTINGS && window.SITE_SETTINGS.fireworks) || {};
-  const season = f.season || '依官方公布';
+  const season = f.season || '5/3 – 7/1';
   for (const s of SPOTS) {
     if (!s || typeof s.note !== 'string') continue;
     // 把原始樣板留著。第一次替換通常發生在設定還沒回來時（site-settings.js
     // 是 defer、又要等 fetch），用的是後備值；設定到了要能再換一次 ——
     // 直接改 s.note 的話佔位字就被吃掉了，第二次換不回來。
     if (s._noteTpl === undefined) {
-      if (s.note.indexOf('{{花火季}}') < 0) { s._noteTpl = null; continue; }
+      if (s.note.indexOf('{{花火') < 0) { s._noteTpl = null; continue; }
       s._noteTpl = s.note;
     }
     if (s._noteTpl === null) continue;
-    s.note = s._noteTpl.split('{{花火季}}').join(season);
+    s.note = s._noteTpl
+      .split('{{花火年}}').join(f.year || '2027')
+      .split('{{花火季}}').join(season);
   }
 }
 

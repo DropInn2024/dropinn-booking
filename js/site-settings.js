@@ -18,8 +18,8 @@
   // 後備值：API 掛掉或還沒回來時顯示這個，而不是空白。
   // 空白的「澎湖花火節」膠囊比舊日期更糟 —— 客人會以為活動取消了。
   var FALLBACK = {
-    year: '',
-    season: '依官方公布',
+    year: '2027',
+    season: '5/3 – 7/1',
     url: 'https://penghutravel.com/',
   };
 

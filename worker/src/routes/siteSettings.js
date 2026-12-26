@@ -17,8 +17,8 @@ import { json, normalizeDate } from '../lib/utils.js';
 const DEFAULTS = {
   bank_transfer_info:  '',
   booking_open_months: '18',
-  fireworks_year:      '',
-  fireworks_season:    '',
+  fireworks_year:      '2027',
+  fireworks_season:    '5/3 – 7/1',
   fireworks_url:       'https://penghutravel.com/',
 };
 
