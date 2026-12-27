@@ -274,7 +274,10 @@
           <a data-tab="register">開啟合作</a>
         </div>
 
-        <div id="loginForm">
+        <!-- 包成 form，密碼管理員才認得出這是登入、願意存和自動填。
+           method="dialog" 是安全墊：這個 form 不在 <dialog> 裡，依 HTML 規範
+           送出會直接中止，所以萬一 js 沒載到，也不會整頁重載或把密碼帶進網址。 -->
+        <form id="loginForm" method="dialog">
           <div class="form-group">
             <label>Agency Code</label>
             <input type="text" id="loginId" placeholder="輸入登入代碼" autocomplete="username" />
@@ -289,11 +292,11 @@
             />
             <button type="button" class="pw-toggle" data-target="password">SHOW</button>
           </div>
-          <button type="button" class="btn" id="btnLogin">進入後台</button>
+          <button type="submit" class="btn" id="btnLogin">進入後台</button>
           <p id="loginNotice" class="notice"></p>
-        </div>
+        </form>
 
-        <div id="registerForm" style="display: none">
+        <form id="registerForm" method="dialog" style="display: none">
           <div class="form-group">
             <label>Set Agency Code</label>
             <input
@@ -317,10 +320,10 @@
             <label>Display Name</label>
             <input type="text" id="regDisplayName" placeholder="您的民宿名稱" />
           </div>
-          <button type="button" class="btn" id="btnRegister">申請加入</button>
+          <button type="submit" class="btn" id="btnRegister">申請加入</button>
           <p class="message">申請送出後，雫旅確認後即可登入使用。</p>
           <p id="registerNotice" class="notice"></p>
-        </div>
+        </form>
 
         <a href="/handshake" class="back-link">← 回到空房日曆</a>
       </div>

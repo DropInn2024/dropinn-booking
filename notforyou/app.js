@@ -18,13 +18,11 @@ window.FRONTEND_CONFIG =
     }
   });
 
-  [loginEl, pwEl].forEach(function (el) {
-    el.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') btn.click();
-    });
-  });
-
-  btn.addEventListener('click', function () {
+  /* 掛 form 的 submit，不是按鈕的 click：按鈕是 type="submit"，滑鼠和
+     Enter 都走這一條。原本那段 keydown → btn.click() 必須拿掉，不然
+     Enter 會送出兩次（瀏覽器原生送出一次，keydown 再補一次）。 */
+  document.getElementById('nfyLoginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
     var id = (loginEl.value || '').trim();
     var pw = pwEl.value || '';
     if (!id || !pw) {

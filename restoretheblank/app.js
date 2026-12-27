@@ -26,9 +26,11 @@ window.FRONTEND_CONFIG =
     showLogin();
   }
 
-  document.getElementById('loginBtn').addEventListener('click', doLogin);
-  document.getElementById('loginPwd').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') doLogin();
+  /* 掛 form 的 submit。按鈕已是 type="submit"，滑鼠和 Enter 同一條路，
+     原本的 keydown 要拿掉，否則 Enter 會送出兩次。 */
+  document.getElementById('rtbLoginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
+    doLogin();
   });
 
   function doLogin() {

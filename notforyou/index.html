@@ -172,6 +172,10 @@
       <div class="brand">Not for you.</div>
       <div class="brand-sub">填滿空白的人</div>
 
+      <!-- 包成 form，密碼管理員才認得出這是登入、願意存和自動填。
+           method="dialog" 是安全墊：這個 form 不在 <dialog> 裡，依 HTML 規範
+           送出會直接中止，所以萬一 js 沒載到，也不會整頁重載或把密碼帶進網址。 -->
+      <form id="nfyLoginForm" method="dialog" style="margin:0">
       <div class="field">
         <label>Account</label>
         <input type="text" id="loginId" placeholder="帳號" autocomplete="username" />
@@ -182,8 +186,9 @@
         <button type="button" class="pw-toggle" id="pwToggle">SHOW</button>
       </div>
 
-      <button class="btn" id="btnEnter">踏進雫旅</button>
+      <button class="btn" id="btnEnter" type="submit">踏進雫旅</button>
       <p class="notice" id="notice"></p>
+      </form>
 
     </div>
 

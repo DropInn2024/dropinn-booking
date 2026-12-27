@@ -44,7 +44,9 @@ window.FRONTEND_CONFIG =
     b.textContent = on ? '處理中…' : defaultText;
   }
 
-  document.getElementById('btnLogin').addEventListener('click', function () {
+  /* 掛 form 的 submit，不是按鈕的 click。兩個按鈕都已改成 type="submit"。 */
+  document.getElementById('loginForm').addEventListener('submit', function (e) {
+    e.preventDefault();
     var id = document.getElementById('loginId').value.trim();
     var pw = document.getElementById('password').value;
     if (!id || !pw) {
@@ -90,11 +92,8 @@ window.FRONTEND_CONFIG =
       });
   });
 
-  document.getElementById('password').addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') document.getElementById('btnLogin').click();
-  });
-
-  document.getElementById('btnRegister').addEventListener('click', function () {
+  document.getElementById('registerForm').addEventListener('submit', function (e) {
+    e.preventDefault();
     var id = document.getElementById('regLoginId').value.trim();
     var pw = document.getElementById('regPassword').value;
     var name = document.getElementById('regDisplayName').value.trim();
