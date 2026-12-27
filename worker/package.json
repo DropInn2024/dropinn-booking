@@ -2,8 +2,10 @@
   "name": "dropinn-worker",
   "version": "1.0.0",
   "private": true,
+  "comment": "本機沒有裝 wrangler，一律走 npx -y wrangler@4.135.0。4.107 在 Windows 會讓 workerd 崩潰，4.177 在登入結束時會炸（src/win/async.c）。版本要跟 scripts/dev-start.mjs 一致。",
   "scripts": {
-    "dev": "wrangler dev",
-    "deploy": "wrangler deploy"
+    "dev": "node -e \"console.error('\\n本機測試站請回 repo 根目錄跑  npm run dev\\nworker 只處理 /api，網頁要另一台伺服器，兩台都要起。\\n'); process.exit(1)\"",
+    "login": "npx -y wrangler@4.135.0 login",
+    "deploy": "npx -y wrangler@4.135.0 deploy"
   }
 }
