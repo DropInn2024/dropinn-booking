@@ -9,6 +9,10 @@
     <!-- PWA：加到主畫面後像 App 一樣開啟（iOS 需手動「加入主畫面」才能收推播） -->
     <link rel="manifest" href="/notforyou/manifest.json" />
     <meta name="theme-color" content="#6a5a45" />
+    <!-- mobile- 是現在的標準名稱，apple- 那個 Chrome 已標為 deprecated。
+         兩個都留：舊版 iOS Safari 只認 apple-，拿掉會讓「加到主畫面」退回
+         一般瀏覽器分頁（有網址列）。 -->
+    <meta name="mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-capable" content="yes" />
     <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta name="apple-mobile-web-app-title" content="雫旅" />
