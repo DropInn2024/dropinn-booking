@@ -38,12 +38,12 @@
     catch (e) { /* 無痕模式寫不進去，不影響功能 */ }
   }
 
-  // 開放訂房的最後一天。設定還沒回來時用「今天 + 18 個月」當預設 ——
-  // 和後端 DEFAULTS.booking_open_months 一致。回傳 '' 會讓 <input type="date">
-  // 完全沒有上限，比抓錯 18 個月更糟。
+  // 開放訂房的最後一天。設定還沒回來時用「今天 + 6 個月」當預設 ——
+  // 和後端 DEFAULTS.booking_open_months 一致，改一邊要記得改另一邊。
+  // 回傳 '' 會讓 <input type="date"> 完全沒有上限，比抓錯月數更糟。
   function fallbackMax() {
     var d = new Date(Date.now() + 8 * 3600 * 1000);
-    d.setUTCMonth(d.getUTCMonth() + 18);
+    d.setUTCMonth(d.getUTCMonth() + 6);
     return d.toISOString().slice(0, 10);
   }
 

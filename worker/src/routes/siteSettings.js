@@ -20,7 +20,7 @@ const DEFAULTS = {
   // 用「留空＝自動」而不是兩個欄位，是因為設定頁只需要一個控制項：
   // 要自由就填日期，不想管就留空，不會有「現在到底哪個生效」的問題。
   booking_open_until:  '',
-  booking_open_months: '18',
+  booking_open_months: '6',
   fireworks_year:      '2027',
   fireworks_season:    '5/3 – 7/1',
   fireworks_url:       'https://penghutravel.com/',
@@ -126,11 +126,11 @@ export async function readSettings(env) {
 }
 
 /* ── 開放訂房的最後一天 ───────────────────────────────────────────
-   「往後 N 個月」是滾動式的：今天是 2026-12-26、N=18 → 開放到 2028-06-26。
-   不是「到 2028 年底」。滾動式的好處是永遠不用手動續約，壞處是月底的
+   「往後 N 個月」是滾動式的：今天是 2026-12-27、N=6 → 開放到 2027-06-27。
+   不是「到 2027 年底」。基準是今天，每天往後推一天。滾動式的好處是永遠不用手動續約，壞處是月底的
    邊界會跳（1/31 + 1 個月），所以用 UTC 日期運算並夾回該月最後一天。 */
 export function openUntilFrom(todayYmd, months) {
-  const n = Math.max(1, Math.min(120, Number(months) || 18));
+  const n = Math.max(1, Math.min(120, Number(months) || 6));
   const [y, m, d] = todayYmd.split('-').map(Number);
   const targetMonth = (m - 1) + n;                   // 0-based
   const ty = y + Math.floor(targetMonth / 12);
@@ -253,6 +253,7 @@ export async function getAdminSettings(_request, env) {
     bankFromEnv: !(await env.DB.prepare('SELECT value FROM site_config WHERE key = ?')
       .bind('bank_transfer_info').first()),
     openUntilInput: s.booking_open_until || '',   // 欄位裡該顯示什麼（可能是空的）
+    openMonths: Number(s.booking_open_months) || 6,  // 後台文案用，不要再自己寫死
     ...(function () {
       const r = resolveOpenUntil(s);
       return { openUntil: r.until, openMode: r.mode, openExpired: !!r.expired };

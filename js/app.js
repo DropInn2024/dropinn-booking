@@ -70,7 +70,7 @@ document.querySelectorAll('.fade-up').forEach(function (el) {
 
 // === 日曆與價格試算 ===
 // 開放訂房到哪一天，由後端 /api/booking/dates 的 openUntil 決定
-// （後台「開放訂房月數」，預設往後 18 個月）。
+// （後台「開放訂房月數」，預設往後 6 個月）。
 //
 // 這裡以前是 var BOOKING_YEAR = new Date().getFullYear()，也就是「只能訂今年」。
 // 問題是到了 12 月，今年已經沒有可訂的日子，客人日曆就翻不過去 ——

@@ -170,7 +170,7 @@ export async function checkAvailability(request, env) {
     return json({ available: false, conflict: { checkIn: conflict.checkIn, checkOut: conflict.checkOut } });
   }
 
-  // 超出開放訂房範圍（預設往後 18 個月，後台可改）
+  // 超出開放訂房範圍（預設往後 6 個月，後台填日期可覆蓋）
   if (await beyondBookingWindow(env, checkIn)) {
     const s = await readSettings(env);
     return json({
@@ -307,7 +307,7 @@ export async function createBooking(request, env, ctx) {
     return json({ success: false, error: `加床數量只能是 0 到 ${stay.maxExtraBeds}` }, 400);
   }
 
-  // 開放訂房範圍（後台設定，預設往後 18 個月）。前端也會擋，但前端擋不住
+  // 開放訂房範圍（後台設定，預設往後 6 個月）。前端也會擋，但前端擋不住
   // 直接打 API 的人 —— 之前「只能訂今年」就只做在前端，後端其實收得下來。
   if (await beyondBookingWindow(env, checkIn)) {
     const s = await readSettings(env);

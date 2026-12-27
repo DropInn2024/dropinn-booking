@@ -38,11 +38,11 @@ function isPastDate(d) {
   const day = String(d || '').slice(0, 10);
   return /^\d{4}-\d{2}-\d{2}$/.test(day) && day < todayTW();
 }
-/* 開放販售的最遠日期：讀後台設定（site_config.booking_open_months，預設 18 個月），
+/* 開放販售的最遠日期：讀後台設定（site_config.booking_open_months，預設 6 個月），
    和住宿共用同一個範圍。
 
    注意這裡原本是「只售當年度」，理由是行程／租車／船票的成本跟業者一年一簽，
-   跨年度要重新報價。改成滾動 18 個月之後，明年的單會用今年談的成本價算利潤 ——
+   跨年度要重新報價。滾動的話跨年度的單會用今年談的成本價算利潤 ——
    業者調價時那幾張單的實際毛利會比系統顯示的低。每年業者報新價時，記得到
    後台「商品管理」把成本更新，或把開放月數調短。 */
 async function beyondSaleWindow(env, d) {

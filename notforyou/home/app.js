@@ -5232,6 +5232,15 @@ function _bkMsg(id, text, ok) {
   el.className = 'text-xs ' + (ok === true ? 'text-emerald-600' : ok === false ? 'text-rose-600' : 'text-stone-400');
 }
 
+/* 滾動月數一律從後端拿（getAdminSettings 的 openMonths）。以前這裡寫死 18，
+   後端預設一改，後台就會對著客人說謊。 */
+function _months(d) {
+  var n = Number(d && d.openMonths) || 6;
+  var t = document.getElementById('setOpenMonths');
+  if (t) t.textContent = String(n);   // 下面那段說明文字也跟著換
+  return n;
+}
+
 /* 開放範圍的狀態列。只顯示「開放到 X」不夠 —— 使用者看不出那是自己填的
    還是系統自動算的，也看不出快到期了。剩不到 60 天跳橘字，過期跳紅字。 */
 function _renderOpenUntil(d) {
@@ -5241,15 +5250,17 @@ function _renderOpenUntil(d) {
 
   if (d.openExpired) {
     el.textContent = '⚠️ 你填的日期已經過了，現在自動開放到 ' + d.openUntil +
-                     '（往後 18 個月）。要改請填新日期，或按清空維持自動。';
+                     '（往後 ' + _months(d) + ' 個月）。要改請填新日期，或按清空維持自動。';
     el.className = 'text-xs text-rose-600 mt-2';
     return;
   }
   if (d.openMode === 'auto') {
-    el.textContent = '自動模式：開放到 ' + d.openUntil + '（往後 18 個月，每天往後推，不會過期）';
+    el.textContent = '自動模式：開放到 ' + d.openUntil + '（往後 ' + _months(d) +
+                     ' 個月，每天往後推，不會過期）';
     el.className = 'text-xs text-stone-400 mt-2';
     return;
   }
+  _months(d);
   el.textContent = '開放到 ' + d.openUntil + '，還剩 ' + days + ' 天' +
                    (days < 60 ? ' —— 快到了，記得往後延或清空改回自動' : '');
   el.className = 'text-xs mt-2 ' + (days < 60 ? 'text-amber-600' : 'text-stone-400');
