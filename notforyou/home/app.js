@@ -4550,7 +4550,12 @@ document.getElementById('topMenuLogout').addEventListener('click', function() { 
     if (e.target === modal) modal.style.display = 'none';
   });
 
-  document.getElementById('adminCpSubmit').addEventListener('click', function() {
+  /* 掛在 form 的 submit 而不是按鈕的 click：按鈕是 type="submit"，
+     所以滑鼠點和鍵盤 Enter 都會走到這裡，只有一條路。
+     表單是 method="dialog" 且不在 <dialog> 裡 —— 萬一這支 js 沒載到，
+     送出會依規範直接中止，不會整頁重載，也不會把密碼帶進網址。 */
+  document.getElementById('adminCpForm').addEventListener('submit', function(e) {
+    e.preventDefault();
     var current = document.getElementById('adminCpCurrent').value;
     var newPw   = document.getElementById('adminCpNew').value;
     var confirm = document.getElementById('adminCpConfirm').value;
