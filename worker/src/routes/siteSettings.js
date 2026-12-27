@@ -283,6 +283,16 @@ export async function setAdminSettings(request, env) {
   };
 
   if (typeof body.bankInfo === 'string')         put('bank_transfer_info', body.bankInfo.trim().slice(0, 500));
+  /* 滾動月數。1–120 之外一律退回去讓他重填，不要默默夾值 ——
+     打成 60 當 6 的話，等於無聲無息開放五年的訂房，而且畫面上
+     看起來一切正常。 */
+  if (body.openMonths !== undefined && body.openMonths !== '') {
+    const n = Math.trunc(Number(body.openMonths));
+    if (!Number.isFinite(n) || n < 1 || n > 120) {
+      return json({ success: false, error: '開放月數要介於 1 到 120' }, 400);
+    }
+    put('booking_open_months', String(n));
+  }
   if (typeof body.openUntil === 'string') {
     const v = body.openUntil.trim().slice(0, 10);
     // 空＝回到自動。不是日期格式就當空，不要存半截字串進去。

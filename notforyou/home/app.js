@@ -5238,6 +5238,8 @@ function _months(d) {
   var n = Number(d && d.openMonths) || 6;
   var t = document.getElementById('setOpenMonths');
   if (t) t.textContent = String(n);   // 下面那段說明文字也跟著換
+  var f = document.getElementById('setOpenMonthsInput');
+  if (f && document.activeElement !== f) f.value = n;   // 正在打字就別搶
   return n;
 }
 
@@ -5273,6 +5275,7 @@ async function loadBookingSettings() {
 
     document.getElementById('setBankInfo').value   = d.bankInfo || '';
     document.getElementById('setOpenUntilInput').value = d.openUntilInput || '';
+    document.getElementById('setOpenMonthsInput').value = d.openMonths || 6;
     document.getElementById('setFwYear').value     = (d.fireworks && d.fireworks.year)   || '';
     document.getElementById('setFwSeason').value   = (d.fireworks && d.fireworks.season) || '';
     document.getElementById('setFwUrl').value      = (d.fireworks && d.fireworks.url)    || '';
@@ -5371,6 +5374,7 @@ async function saveBookingSettings() {
     var d = await _nfyFetch('POST', '/api/admin/settings', {
       bankInfo:  document.getElementById('setBankInfo').value,
       openUntil: document.getElementById('setOpenUntilInput').value,
+      openMonths: document.getElementById('setOpenMonthsInput').value,
       fireworks: {
         year:   document.getElementById('setFwYear').value,
         season: document.getElementById('setFwSeason').value,

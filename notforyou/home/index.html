@@ -2390,14 +2390,21 @@
                 <!-- 開放訂房範圍 -->
                 <div class="text-[10px] text-stone-400 tracking-wider uppercase mb-3">開放訂房範圍</div>
                 <div class="flex items-center flex-wrap gap-2">
-                  <span class="text-sm text-stone-500">線上開放訂到</span>
+                  <span class="text-sm text-stone-500">自動開放往後</span>
+                  <input id="setOpenMonthsInput" type="number" min="1" max="120" step="1"
+                    class="!border !rounded-lg !px-3 !py-2 !bg-white" style="width:90px" />
+                  <span class="text-sm text-stone-500">個月</span>
+                </div>
+                <div class="flex items-center flex-wrap gap-2 mt-2">
+                  <span class="text-sm text-stone-500">或指定開放到</span>
                   <input id="setOpenUntilInput" type="date"
                     class="!border !rounded-lg !px-3 !py-2 !bg-white" style="width:170px" />
                   <button id="clearOpenUntilBtn" class="btn-outline !py-2 !px-3 !text-xs">清空</button>
                 </div>
                 <div id="setOpenUntil" class="text-xs text-stone-400 mt-2"></div>
                 <p class="text-[10px] text-stone-400 mt-2 tracking-wide">
-                  <strong>留空＝自動</strong>，永遠開放往後 <span id="setOpenMonths">6</span> 個月（以今天為準，每天往後推）。填日期就以那天為準，想開多遠都可以。
+                <strong>日期留空＝自動滾動</strong>往後 <span id="setOpenMonths">6</span> 個月，以今天為準，每天往後推一天，永遠不會過期。
+                  填了日期就以那天為準、滾動暫停（例如花火節要提早開就填檔期的最後一天），過了再按「清空」回到滾動。
                   住宿、租車、行程、船票共用這個範圍。
                 </p>
                 <p class="text-[10px] text-stone-400 mt-1 tracking-wide">
@@ -3508,10 +3515,10 @@
     <div id="toastHost" aria-live="polite" aria-atomic="false"></div>
 
     <!-- ==================== Scripts ==================== -->
-    <script src="/notforyou/home/app.js?v=20261227a"></script>
+    <script src="/notforyou/home/app.js?v=20261227b"></script>
     <script src="/notforyou/home/drift-admin.js?v=20260529c"></script>
     <script src="/notforyou/home/tours-admin.js?v=20260622c"></script>
-    <script src="/notforyou/home/model-admin.js?v=20261227a"></script>
+    <script src="/notforyou/home/model-admin.js?v=20261227b"></script>
     <script src="/notforyou/home/finance-year.js?v=20261225d"></script>
   </body>
 </html>
