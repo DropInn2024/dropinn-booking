@@ -42,7 +42,13 @@
 # 包含 worker 後端程式、腳本、docs、CI 設定。
 # git 整合的 Pages 沒有 ignore 檔可用（不吃 .gitignore，也沒有 .cfignore），
 # 不改 build 設定的話，唯一擋法就是這裡。
-# 官方文件：redirects 一定會套用，不管該路徑上有沒有實際檔案。
+#
+# ⚠️ 狀態碼只能用 302，不能用 404。
+#    Pages 的 _redirects 不接受 404，整條規則會被【靜默忽略】——
+#    檔案照樣公開，而這裡看起來像有防護。2026-12-31 實測踩過。
+#    改成 302 之後才真的擋住（redirects 會蓋過同路徑的靜態檔案）。
+#    改這幾行之後一定要實際 curl 一次，不要只看檔案內容。
+#
 # 這些是 dynamic rule（有 splat），依文件要排在 static rule 後面。
 /docs/*                 /404.html                        302
 /worker/*               /404.html                        302
