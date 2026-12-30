@@ -36,3 +36,20 @@
 /tours/ferry/           /explore/ferry/                  301
 /tours                  /explore/                        301
 /tours/                 /explore/                        301
+
+# ── 不要把原始碼和內部文件送給全世界看 ───────────────
+# Pages 會把 repo 裡所有進 git 的檔案當成靜態資源公開，
+# 包含 worker 後端程式、腳本、docs、CI 設定。
+# git 整合的 Pages 沒有 ignore 檔可用（不吃 .gitignore，也沒有 .cfignore），
+# 不改 build 設定的話，唯一擋法就是這裡。
+# 官方文件：redirects 一定會套用，不管該路徑上有沒有實際檔案。
+# 這些是 dynamic rule（有 splat），依文件要排在 static rule 後面。
+/docs/*                 /404.html                        404
+/worker/*               /404.html                        404
+/scripts/*              /404.html                        404
+/.github/*              /404.html                        404
+/.claude/*              /404.html                        404
+/package.json           /404.html                        404
+/package-lock.json      /404.html                        404
+/.gitignore             /404.html                        404
+/.prettierrc            /404.html                        404
