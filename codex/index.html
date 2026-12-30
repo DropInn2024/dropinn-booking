@@ -156,6 +156,28 @@
   .sec .body p{margin:0; font-size:14px; line-height:1.78}
 
   footer{margin-top:72px; padding-top:28px; border-top:1px solid var(--line); font-size:13px; color:var(--muted)}
+
+  /* ── 列印／匯出 PDF ─────────────────────────────── */
+  @page { margin: 16mm 14mm; }
+  @media print {
+    /* 深色程式碼區塊預設不會印出背景，要明講 */
+    *, *::before, *::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; font-size: 11.5pt; }
+    .wrap { max-width: none; padding: 0; }
+    .copy { display: none; }                 /* 紙上按不了 */
+    header { padding-top: 0; }
+    section { padding-top: 26px; }
+    /* 這幾種東西被切成兩頁會很難讀 */
+    /* .step 不列入：步驟框很高，整塊不准斷會在前一頁留下大片空白。
+       讓它可以斷，裡面的小區塊（.code/.box）各自不斷就夠了。 */
+    .code, .box, .role, .sec, tr, h2, h3 { break-inside: avoid; page-break-inside: avoid; }
+    p, li { orphans: 2; widows: 2; }
+    h2, h3 { break-after: avoid; page-break-after: avoid; }
+    .code pre { white-space: pre-wrap; word-break: break-word; }
+    nav.toc { break-after: page; page-break-after: always; }
+    a { color: inherit; text-decoration: none; }
+    a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #8a817a; }
+  }
 </style>
 </head>
 <body>
