@@ -176,6 +176,7 @@
     <li><a href="#roles">先搞懂三個角色</a></li>
     <li><a href="#github">為什麼需要 GitHub</a></li>
     <li><a href="#setup">第一次設定（只做一次）</a></li>
+    <li><a href="#domain">網域設定：最容易卡的一段</a></li>
     <li><a href="#daily">日常：講一句話就上線</a></li>
     <li><a href="#agents">AGENTS.md — 給 Codex 的說明書</a></li>
     <li><a href="#prompts">可以直接貼給 Codex 的指令</a></li>
@@ -327,28 +328,13 @@ git push -u origin main</pre></div>
       <span class="t">推上去之前先想三秒</span>
       <p>
         資料夾裡有沒有密碼、API 金鑰、客人資料？有的話<strong>先拿掉再推</strong>。
-        推上去的東西會留在歷史裡，事後刪檔案也清不掉。詳見第 7 節。
+        推上去的東西會留在歷史裡，事後刪檔案也清不掉。詳見<a href="#security">安全性那一節</a>。
       </p>
     </div>
   </div>
 
   <div class="step">
-    <h4><b>4</b>把網域交給 Cloudflare 管</h4>
-    <p class="when">網域在哪買的都可以，不用搬家，只要改指向。</p>
-    <ol>
-      <li>到 <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a> 註冊，<strong>一樣馬上開 2FA</strong></li>
-      <li>Add a domain → 輸入你的網域 → 選 Free 方案</li>
-      <li>Cloudflare 會給你<strong>兩個 nameserver 位址</strong>（長得像 <code>xxx.ns.cloudflare.com</code>）</li>
-      <li>回到你買網域的地方（GoDaddy、Namecheap、Gandi…），找「DNS 設定」或「名稱伺服器」，把原本的換成 Cloudflare 給的那兩個</li>
-      <li>等生效。通常幾分鐘到幾小時，最長 24 小時。Cloudflare 會寄信通知</li>
-    </ol>
-    <p>
-      生效之後，HTTPS 憑證 Cloudflare 會自動處理，你什麼都不用做。
-    </p>
-  </div>
-
-  <div class="step">
-    <h4><b>5</b>接上 GitHub，開啟自動部署</h4>
+    <h4><b>4</b>接上 GitHub，開啟自動部署</h4>
     <p class="when">這一步做完，自動化就通了。</p>
     <ol>
       <li>Cloudflare 左邊選單 → <strong>Workers &amp; Pages</strong> → Create → Pages → <strong>Connect to Git</strong></li>
@@ -362,37 +348,277 @@ git push -u origin main</pre></div>
     </p>
   </div>
 
-  <div class="step">
-    <h4><b>6</b>綁上你自己的網域</h4>
-    <p class="when">最後一步。</p>
-    <ol>
-      <li>在剛剛那個 Pages 專案裡 → Custom domains → Set up a custom domain</li>
-      <li>輸入你的網域，按下去</li>
-      <li>因為網域已經在 Cloudflare 管，DNS 會自動設定好</li>
-    </ol>
+  <div class="box ok">
+    <span class="t">到這裡，網站已經在線上了</span>
     <p>
-      然後到網域的 SSL/TLS 設定，把 <strong>Always Use HTTPS 打開</strong>。
-      這樣有人打 <code>http://</code> 會自動轉到安全連線。
+      先用 <code>xxx.pages.dev</code> 這個網址確認每一頁都正常。
+      <strong>確認完再接自己的網域</strong>——順序反過來的話，出問題你會分不清
+      是網站的問題還是網域的問題。
     </p>
-    <div class="box ok">
-      <span class="t">到這裡就完成了</span>
-      <p>你的網站上線了，而且接下來每次 push 都會自動更新。</p>
-    </div>
   </div>
 
   <div class="box warn">
     <span class="t">關於 Pages 和 Workers</span>
     <p>
       Cloudflare 現在建議新專案用 <strong>Workers</strong>，Pages 仍然完整支援。
-      對純靜態網站來說 Pages 的 git 自動部署最簡單，先用它沒問題；
-      之後若要加後端功能（會員、資料庫、收費），再考慮搬到 Workers。
+      對純靜態網站來說 Pages 的 git 自動部署最簡單，而且<strong>只有 Pages 能把
+      網域留在原本的 DNS 商</strong>（下一節會用到），先用它沒問題。
     </p>
   </div>
 </section>
 
 <!-- ══════════════════════════════════════════ -->
+<!-- ══════════════════════════════════════════ -->
+<section id="domain">
+  <h2><span class="num">04</span>網域設定：最容易卡的一段</h2>
+  <p class="sub">Codex 沒辦法幫你點網頁後台，但可以幫你確認每一步到底成功了沒。</p>
+
+  <div class="box warn">
+    <span class="t">先說清楚 Codex 能做什麼</span>
+    <p>
+      這一節的操作<strong>都在兩個網頁後台裡點選</strong>：你買網域的地方，和 Cloudflare。
+      Codex 是在你電腦上改檔案、跑指令的工具，<strong>它登不進你的帳號，也點不了那些按鈕。</strong><br />
+      但它能做一件更有用的事：<strong>每一步做完，幫你查現在的實際狀態</strong>，
+      告訴你「成功了」或「還沒生效，再等」。卡關的焦慮多半來自不知道成不成功，這個它解得掉。
+    </p>
+  </div>
+
+  <h3>先回答三個問題</h3>
+  <p>答案決定你走哪一條路，差很多。</p>
+
+  <table class="tbl">
+    <tr><th>問題</th><th>為什麼要問</th></tr>
+    <tr>
+      <td>網域在哪裡買的？</td>
+      <td>如果<strong>就是在 Cloudflare 買的</strong>，那它本來就在 Cloudflare 了，
+        下面的 nameserver 步驟全部跳過，直接做「綁上網域」。</td>
+    </tr>
+    <tr>
+      <td>這個網域現在有在收信嗎？</td>
+      <td>有的話<strong>先看下面的紅框</strong>。換 nameserver 弄壞 email 是最常見的災情。</td>
+    </tr>
+    <tr>
+      <td>你要哪一個網址？</td>
+      <td><code>你的網域.com</code>（叫做 apex）和 <code>www.你的網域.com</code>
+        的做法不一樣，而且限制不同。</td>
+    </tr>
+  </table>
+
+  <h3>兩條路，先選一條</h3>
+
+  <table class="tbl">
+    <tr><th></th><th>A 路：改 nameserver</th><th>B 路：只加一筆 CNAME</th></tr>
+    <tr><td>在做什麼</td><td>整個網域交給 Cloudflare 管</td><td>DNS 留在原本的地方，只指一個子網域過來</td></tr>
+    <tr><td><code>你的網域.com</code></td><td>✓ 可以</td><td>✗ <strong>不行</strong></td></tr>
+    <tr><td><code>www.你的網域.com</code></td><td>✓ 可以</td><td>✓ 可以</td></tr>
+    <tr><td>對 email 的風險</td><td>有，要先檢查</td><td>零</td></tr>
+    <tr><td>Cloudflare 其他功能</td><td>全部可用</td><td>大部分用不到</td></tr>
+    <tr><td>多久生效</td><td>幾分鐘～24 小時</td><td>通常幾分鐘</td></tr>
+  </table>
+
+  <p>
+    <strong>不帶 www 的網址一定要走 A 路</strong>，這是 Cloudflare 的規定，沒有例外。
+    所以除非你的網域正在收重要的信而你不想冒險，不然<strong>建議 A 路</strong>——
+    網域是新買的、沒在收信的話，A 路完全沒有風險。
+  </p>
+
+  <div class="box danger">
+    <span class="t">如果這個網域正在收信，換 nameserver 之前一定要做這件事</span>
+    <p>
+      Cloudflare 接手時會自動掃描並匯入你原本的 DNS 記錄，<strong>但它會漏</strong>。
+      漏掉 MX、SPF、DKIM 的話，換過去那一刻起<strong>信就收不到了，而且你不會收到任何通知</strong>。<br /><br />
+      做法：<strong>換之前</strong>先到原本的 DNS 後台，把所有記錄<strong>截圖存下來</strong>
+      （特別是 MX、TXT、CNAME）。Cloudflare 掃完之後，<strong>一筆一筆比對</strong>，缺的手動補上。
+      全部對上了才去改 nameserver。
+    </p>
+  </div>
+
+  <h3>A 路：把網域交給 Cloudflare</h3>
+
+  <div class="step">
+    <h4><b>1</b>在 Cloudflare 加入網域</h4>
+    <p class="when">還沒有帳號的話先註冊，並且馬上開 2FA。</p>
+    <ol>
+      <li><a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a>
+        → 右上 Add → <strong>Connect a domain</strong></li>
+      <li>輸入你的網域（<strong>不要</strong>加 <code>https://</code>、不要加 <code>www</code>）</li>
+      <li>方案選 <strong>Free</strong>。往下拉，Free 在最下面</li>
+      <li>Cloudflare 會掃描你現有的 DNS 記錄，掃完列給你看</li>
+    </ol>
+    <div class="box danger">
+      <span class="t">就是這一頁要比對</span>
+      <p>掃出來的清單跟你剛剛的截圖對一遍。<strong>缺的在這裡補完再往下</strong>，
+        不要想說之後再說——之後你就忘了，而且信已經在掉。</p>
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><b>2</b>拿到兩個 nameserver</h4>
+    <p class="when">Cloudflare 會給你兩行，長得像人名。</p>
+    <div class="code"><div class="label"><span>你會看到類似這樣的兩行</span></div><pre>rita.ns.cloudflare.com
+walt.ns.cloudflare.com</pre></div>
+    <p>先把這兩行複製起來放旁邊。<strong>每個人拿到的不一樣，不要照抄上面這個。</strong></p>
+  </div>
+
+  <div class="step">
+    <h4><b>3</b>回網域商把 nameserver 換掉</h4>
+    <p class="when">這是整段唯一真正「動到」網域的一步。</p>
+    <p>
+      登入你買網域的地方，找這幾個字（每家叫法不同，意思都一樣）：<br />
+      <strong>Nameservers</strong> / <strong>名稱伺服器</strong> /
+      <strong>DNS 管理</strong> / <strong>Custom DNS</strong>
+    </p>
+    <p>
+      把原本的（通常是網域商自己的）<strong>整個換成</strong> Cloudflare 給你的那兩行。
+      不是新增，是取代。存檔。
+    </p>
+    <div class="box warn">
+      <span class="t">存不下去的話</span>
+      <p>
+        多半是網域有「<strong>轉移鎖定</strong>」（Domain Lock / Transfer Lock）。
+        在同一個後台找到它、先關掉，改完再開回來。<br />
+        另外，<strong>剛註冊未滿 60 天的網域</strong>有些網域商會鎖住不給改，這種只能等。
+      </p>
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><b>4</b>等生效</h4>
+    <p class="when">通常幾分鐘到幾小時。最長 24 小時。</p>
+    <p>
+      Cloudflare 生效後會寄信給你，網域在 Cloudflare 後台的狀態會從
+      <strong>Pending Nameserver Update</strong> 變成 <strong>Active</strong>。
+      不用一直重整，下面有指令可以自己查。
+    </p>
+  </div>
+
+  <div class="step">
+    <h4><b>5</b>綁到你的網站上</h4>
+    <p class="when">網域 Active 之後才做這一步。</p>
+    <ol>
+      <li>Workers &amp; Pages → 點進你的專案 → <strong>Custom domains</strong></li>
+      <li><strong>Set up a custom domain</strong> → 輸入你的網域 → Continue</li>
+      <li>因為網域已經在 Cloudflare，DNS 它會自動設定好，你不用手動加記錄</li>
+      <li>等狀態變成 <strong>Active</strong>，憑證會自動發（通常幾分鐘）</li>
+    </ol>
+    <p>
+      想要 <code>你的網域.com</code> 和 <code>www.你的網域.com</code> 都能開的話，
+      <strong>兩個都各加一次</strong>。
+    </p>
+    <p>
+      最後到 SSL/TLS → Edge Certificates，把 <strong>Always Use HTTPS</strong> 打開。
+    </p>
+  </div>
+
+  <h3>B 路：不碰 nameserver，只接 www</h3>
+
+  <div class="box warn">
+    <span class="t">順序不能反</span>
+    <p>
+      一定要<strong>先在 Cloudflare 的 Pages 專案裡加這個網域</strong>，再回去你的 DNS 商加 CNAME。
+      反過來做的話，網站會出現 <strong>522 錯誤</strong>，而且你會查很久才知道只是順序問題。
+    </p>
+  </div>
+
+  <ol>
+    <li>Workers &amp; Pages → 你的專案 → Custom domains →
+      <strong>Set up a custom domain</strong> → 輸入 <code>www.你的網域.com</code></li>
+    <li>Cloudflare 會告訴你要指到哪裡，大概是 <code>你的專案.pages.dev</code>，複製起來</li>
+    <li>到你原本的 DNS 後台，新增一筆記錄：
+      <ul>
+        <li>類型 <strong>CNAME</strong></li>
+        <li>名稱 <strong>www</strong></li>
+        <li>指向 <strong>剛剛複製的 <code>xxx.pages.dev</code></strong></li>
+      </ul>
+    </li>
+    <li><strong>其他記錄全部不要動</strong>，尤其是 MX。email 完全不受影響。</li>
+    <li>等 Cloudflare 驗證通過，憑證會自動發</li>
+  </ol>
+
+  <p>
+    這條路 <code>你的網域.com</code>（不帶 www）開不起來。
+    有些網域商有「網址轉址 / URL Forwarding」功能，可以設成自動跳到
+    <code>www.你的網域.com</code>，有的話順手設一下。
+  </p>
+
+  <h3>每一步怎麼確認成功了</h3>
+  <p>
+    這就是 Codex 幫得上忙的地方。下面三個指令 Mac 和 Windows 都能跑，
+    把 <code>你的網域.com</code> 換成你自己的：
+  </p>
+
+  <div class="code"><div class="label"><span>查 nameserver 換過去了沒</span><button class="copy">複製</button></div><pre>nslookup -type=ns 你的網域.com</pre></div>
+  <p>看到回傳的是 <code>xxx.ns.cloudflare.com</code> 就是成功了。還是舊的就是還沒生效，繼續等。</p>
+
+  <div class="code"><div class="label"><span>查 email 記錄還在不在</span><button class="copy">複製</button></div><pre>nslookup -type=mx 你的網域.com</pre></div>
+  <p><strong>換 nameserver 之前先跑一次、之後再跑一次，兩次要一樣。</strong>
+    結果不一樣就是漏了，回 Cloudflare 的 DNS 頁面補。</p>
+
+  <div class="code"><div class="label"><span>查網站通了沒</span><button class="copy">複製</button></div><pre>curl -I https://你的網域.com</pre></div>
+  <p>看到 <code>HTTP/2 200</code> 就是通了。<code>522</code> 多半是 B 路順序做反了。</p>
+
+  <h3>直接讓 Codex 陪你走完這一段</h3>
+  <p>在你的網頁資料夾打開 <code>codex</code>，把下面整段貼進去：</p>
+
+  <div class="code wrap-code"><div class="label"><span>網域設定陪跑</span><button class="copy">複製</button></div><pre>我要把我的網站接上我自己的網域，我是新手。
+
+重要前提：你沒辦法幫我點網頁後台，你登不進我的 Cloudflare 和網域商帳號。
+所以你的角色是「陪跑 ＋ 檢查」，不是代我操作。不要假裝你做了什麼。
+
+請你這樣帶我：
+
+第一步，先問我這三件事，等我回答再往下：
+1. 網域是什麼、在哪裡買的
+2. 這個網域現在有沒有在收 email
+3. 我要的是帶 www 還是不帶 www 的網址
+
+然後根據我的答案，告訴我該走哪一條路，並說明為什麼：
+- A 路：把 nameserver 改成 Cloudflare 的（不帶 www 的網址一定要走這條）
+- B 路：DNS 留在原處，只加一筆 CNAME 給 www（email 零風險，但不帶 www 的開不起來）
+
+接著一次只給我一個步驟，每一步都要：
+- 說我現在要在哪個網站、點哪裡、會看到什麼畫面
+- 如果這一步有風險，先警告我
+- 給我一個可以在終端機跑的指令，用來確認這一步成功了
+- 等我回報結果，再給下一步
+
+檢查指令請你幫我執行並解讀結果，不要只是叫我自己看。
+如果結果顯示還沒生效，告訴我大概還要等多久、以及什麼情況算是真的出問題了。
+
+另外：如果我說這個網域有在收 email，請你在我改 nameserver【之前】
+先幫我把現在的 MX 記錄查出來存成一個檔案，改完之後再查一次對照。</pre></div>
+
+  <div class="box ok">
+    <span class="t">為什麼這個 prompt 要寫「你沒辦法幫我點」</span>
+    <p>
+      不寫的話，AI 很容易順著你的期待講出「好的，我已經幫你設定好了」這種話，
+      而它其實什麼都沒做。<strong>明確告訴它能力邊界，它才會老實當你的助手而不是演戲。</strong>
+      這招在所有「AI 碰不到的外部系統」都適用。
+    </p>
+  </div>
+
+  <h3>網域這段的卡關表</h3>
+  <table class="tbl">
+    <tr><th>狀況</th><th>通常是</th></tr>
+    <tr><td>改了 nameserver，過了一天還是 Pending</td>
+      <td>多半是只改了一個、或打錯字。回網域商確認兩行都在、拼字正確、
+        而且舊的已經移除。</td></tr>
+    <tr><td>網站開得起來但沒有 HTTPS</td>
+      <td>憑證還在發，等幾分鐘。超過一小時就把 Custom domains 那筆刪掉重加。</td></tr>
+    <tr><td>522 錯誤</td>
+      <td>B 路把順序做反了：要先在 Pages 加網域，才能去加 CNAME。
+        刪掉 CNAME，先去 Pages 加，再加回來。</td></tr>
+    <tr><td>信突然收不到了</td>
+      <td>MX 沒有正確匯入。到 Cloudflare 的 DNS 頁面，照你換之前的截圖把 MX 補回去。
+        補上之後通常幾分鐘內恢復。</td></tr>
+    <tr><td>www 可以，不帶 www 的不行</td>
+      <td>Custom domains 裡只加了一個。兩個都要各加一次。
+        （B 路的話是做不到的，只能靠網域商的轉址功能）</td></tr>
+  </table>
+</section>
+
 <section id="daily">
-  <h2><span class="num">04</span>日常：講一句話就上線</h2>
+  <h2><span class="num">05</span>日常：講一句話就上線</h2>
   <p class="sub">設定完之後，每天就只剩這個循環。</p>
 
   <div class="code"><div class="label"><span>打開 Codex</span><button class="copy">複製</button></div><pre>cd 你的網頁資料夾
@@ -431,7 +657,7 @@ commit 訊息寫清楚改了什麼。</pre></div>
 
 <!-- ══════════════════════════════════════════ -->
 <section id="agents">
-  <h2><span class="num">05</span>AGENTS.md — 給 Codex 的說明書</h2>
+  <h2><span class="num">06</span>AGENTS.md — 給 Codex 的說明書</h2>
   <p class="sub">放在資料夾根目錄，Codex 每次都會自己讀。這是最省時間的一個檔案。</p>
 
   <p>
@@ -489,7 +715,7 @@ commit 訊息寫清楚改了什麼。</pre></div>
 
 <!-- ══════════════════════════════════════════ -->
 <section id="prompts">
-  <h2><span class="num">06</span>可以直接貼給 Codex 的指令</h2>
+  <h2><span class="num">07</span>可以直接貼給 Codex 的指令</h2>
   <p class="sub">三段。照順序用。</p>
 
   <h3>第一段：讓它幫你完成設定</h3>
@@ -562,7 +788,7 @@ commit 訊息寫清楚改了什麼。</pre></div>
 
 <!-- ══════════════════════════════════════════ -->
 <section id="security">
-  <h2><span class="num">07</span>安全性：照順序做</h2>
+  <h2><span class="num">08</span>安全性：照順序做</h2>
   <p class="sub">由上往下，前三項做完就擋掉九成的問題。</p>
 
   <div class="sec must">
@@ -596,7 +822,7 @@ commit 訊息寫清楚改了什麼。</pre></div>
       <p>
         讓某些檔案永遠不會被推上去。至少要包含 <code>.env</code>、<code>*.key</code>、
         <code>node_modules/</code>、還有你電腦上的備份和草稿資料夾。
-        第 6 節第一段指令會請 Codex 幫你建。
+        <a href="#prompts">貼給 Codex 的指令</a>第一段會請它幫你建。
       </p>
     </div>
   </div>
@@ -678,7 +904,7 @@ commit 訊息寫清楚改了什麼。</pre></div>
 
 <!-- ══════════════════════════════════════════ -->
 <section id="twomachines">
-  <h2><span class="num">08</span>Mac 和 Windows 兩台怎麼同步</h2>
+  <h2><span class="num">09</span>Mac 和 Windows 兩台怎麼同步</h2>
   <p class="sub">這正是 GitHub 存在的理由。</p>
 
   <p>第二台電腦上，裝好 Node.js、Git、Codex 之後，把 repo 抓下來：</p>
@@ -705,7 +931,7 @@ codex</pre></div>
 
 <!-- ══════════════════════════════════════════ -->
 <section id="stuck">
-  <h2><span class="num">09</span>卡住的時候</h2>
+  <h2><span class="num">10</span>卡住的時候</h2>
   <p class="sub">新手最常遇到的五種。</p>
 
   <table class="tbl">
