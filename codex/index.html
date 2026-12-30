@@ -1,0 +1,753 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>用對話改網站：Codex ＋ Cloudflare 完整入門</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ink:#2b2724; --body:#4a443e; --muted:#8a817a;
+    --bg:#faf8f5; --card:#ffffff; --line:#e6e0d8;
+    --accent:#8a5a3b; --accent-soft:#f3ece4;
+    --warn-bg:#fdf6ec; --warn-line:#e0c9a6; --warn-ink:#8a5f28;
+    --danger-bg:#fdf1f0; --danger-line:#e5c2bd; --danger-ink:#9c4a3d;
+    --ok-bg:#f1f6f1; --ok-line:#c3d6c3; --ok-ink:#4a6b4a;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--body);
+    font-family:'Noto Sans TC',system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.85; font-weight:300;
+    letter-spacing:0.01em;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:0 20px 120px}
+
+  /* ── 標頭 ── */
+  header{padding:72px 0 44px; border-bottom:1px solid var(--line); margin-bottom:8px}
+  .eyebrow{font-size:11px; letter-spacing:0.36em; text-transform:uppercase; color:var(--muted); margin-bottom:18px}
+  h1{font-size:30px; line-height:1.4; font-weight:500; color:var(--ink); margin:0 0 18px; letter-spacing:0.02em}
+  .lede{font-size:16px; color:var(--body); margin:0}
+  .lede strong{font-weight:500; color:var(--ink)}
+
+  /* ── 目錄 ── */
+  nav.toc{margin:36px 0 0; padding:22px 24px; background:var(--card); border:1px solid var(--line); border-radius:12px}
+  nav.toc div{font-size:11px; letter-spacing:0.28em; text-transform:uppercase; color:var(--muted); margin-bottom:14px}
+  nav.toc ol{margin:0; padding-left:1.3em}
+  nav.toc li{margin:5px 0}
+  nav.toc a{color:var(--body); text-decoration:none; border-bottom:1px solid transparent}
+  nav.toc a:hover{color:var(--accent); border-bottom-color:var(--accent)}
+
+  /* ── 區塊 ── */
+  section{padding-top:56px}
+  h2{
+    font-size:21px; font-weight:500; color:var(--ink); margin:0 0 6px;
+    letter-spacing:0.03em; line-height:1.5;
+  }
+  h2 .num{
+    display:inline-block; min-width:1.9em; color:var(--accent);
+    font-family:var(--mono); font-size:15px; font-weight:500;
+  }
+  .sub{font-size:13px; color:var(--muted); margin:0 0 26px; padding-left:1.9em}
+  h3{font-size:16px; font-weight:500; color:var(--ink); margin:34px 0 10px; letter-spacing:0.02em}
+  p{margin:0 0 16px}
+  strong{font-weight:500; color:var(--ink)}
+  a{color:var(--accent)}
+  ul,ol{margin:0 0 16px; padding-left:1.4em}
+  li{margin:7px 0}
+  hr{border:none; border-top:1px solid var(--line); margin:44px 0}
+
+  /* ── 三個角色圖 ── */
+  .roles{display:grid; gap:12px; margin:0 0 24px}
+  @media(min-width:640px){ .roles{grid-template-columns:repeat(3,1fr)} }
+  .role{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:20px 18px; position:relative;
+  }
+  .role .tag{font-size:10px; letter-spacing:0.22em; text-transform:uppercase; color:var(--muted)}
+  .role h4{margin:8px 0 8px; font-size:16px; font-weight:500; color:var(--ink)}
+  .role p{margin:0; font-size:13.5px; line-height:1.75}
+  .flowline{
+    text-align:center; color:var(--muted); font-family:var(--mono);
+    font-size:12px; letter-spacing:0.1em; margin:0 0 28px;
+  }
+
+  /* ── 程式碼 ── */
+  .code{
+    position:relative; background:#2b2724; color:#e8e2da; border-radius:10px;
+    margin:0 0 18px; overflow:hidden;
+  }
+  .code .label{
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding:9px 14px; background:rgba(255,255,255,.05);
+    font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#b5aca2;
+  }
+  .code pre{
+    margin:0; padding:16px 14px; overflow-x:auto;
+    font-family:var(--mono); font-size:13px; line-height:1.75;
+    white-space:pre; -webkit-overflow-scrolling:touch;
+  }
+  .code.wrap-code pre{white-space:pre-wrap; word-break:break-word}
+  .copy{
+    flex:0 0 auto; background:rgba(255,255,255,.1); color:#e8e2da;
+    border:none; border-radius:6px; padding:5px 11px; cursor:pointer;
+    font-family:inherit; font-size:11px; letter-spacing:0.1em;
+  }
+  .copy:hover{background:rgba(255,255,255,.2)}
+  .copy.done{background:#4a6b4a; color:#fff}
+  code{
+    font-family:var(--mono); font-size:0.88em; background:var(--accent-soft);
+    color:var(--accent); padding:2px 5px; border-radius:4px; word-break:break-word;
+  }
+
+  /* ── 方塊 ── */
+  .box{border-radius:10px; padding:16px 18px; margin:0 0 20px; font-size:14.5px; line-height:1.8}
+  .box p:last-child{margin-bottom:0}
+  .box .t{font-weight:500; display:block; margin-bottom:5px}
+  .warn{background:var(--warn-bg); border:1px solid var(--warn-line)}
+  .warn .t{color:var(--warn-ink)}
+  .danger{background:var(--danger-bg); border:1px solid var(--danger-line)}
+  .danger .t{color:var(--danger-ink)}
+  .ok{background:var(--ok-bg); border:1px solid var(--ok-line)}
+  .ok .t{color:var(--ok-ink)}
+
+  /* ── 步驟 ── */
+  .step{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:22px 22px 8px; margin:0 0 14px;
+  }
+  .step > h4{
+    margin:0 0 4px; font-size:16px; font-weight:500; color:var(--ink);
+    display:flex; gap:11px; align-items:baseline;
+  }
+  .step > h4 b{
+    flex:0 0 auto; font-family:var(--mono); font-size:12px; font-weight:500;
+    color:#fff; background:var(--accent); border-radius:5px;
+    padding:3px 8px; line-height:1.4;
+  }
+  .step .when{font-size:12px; color:var(--muted); margin:0 0 14px; padding-left:38px}
+  .os{font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin:14px 0 6px}
+
+  /* ── 表格 ── */
+  .tbl{width:100%; border-collapse:collapse; margin:0 0 20px; font-size:14px}
+  .tbl th,.tbl td{text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top}
+  .tbl th{font-weight:500; color:var(--ink); font-size:12px; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted)}
+  .tbl td:first-child{white-space:nowrap; color:var(--ink)}
+  @media(max-width:560px){
+    .tbl td:first-child{white-space:normal}
+    .tbl th,.tbl td{padding:9px 8px; font-size:13.5px}
+  }
+
+  /* ── 安全清單 ── */
+  .sec{display:flex; gap:14px; padding:16px 0; border-bottom:1px solid var(--line)}
+  .sec:last-child{border-bottom:none}
+  .sec .rank{
+    flex:0 0 auto; width:26px; height:26px; border-radius:50%;
+    display:grid; place-items:center; font-family:var(--mono); font-size:12px;
+    background:var(--accent-soft); color:var(--accent);
+  }
+  .sec.must .rank{background:var(--danger-ink); color:#fff}
+  .sec .body h4{margin:2px 0 5px; font-size:15px; font-weight:500; color:var(--ink)}
+  .sec .body p{margin:0; font-size:14px; line-height:1.78}
+
+  footer{margin-top:72px; padding-top:28px; border-top:1px solid var(--line); font-size:13px; color:var(--muted)}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Getting Started</div>
+  <h1>用對話改網站<br />Codex ＋ Cloudflare 完整入門</h1>
+  <p class="lede">
+    你已經有一個用 AI 做出來的網頁，也買了網域。接下來要做的是：<strong>把它放到網路上，
+    而且之後只要跟 AI 講話，改完就自動更新。</strong>這份文件從零開始，Mac 和 Windows 都適用。
+  </p>
+</header>
+
+<nav class="toc">
+  <div>目錄</div>
+  <ol>
+    <li><a href="#roles">先搞懂三個角色</a></li>
+    <li><a href="#github">為什麼需要 GitHub</a></li>
+    <li><a href="#setup">第一次設定（只做一次）</a></li>
+    <li><a href="#daily">日常：講一句話就上線</a></li>
+    <li><a href="#agents">AGENTS.md — 給 Codex 的說明書</a></li>
+    <li><a href="#prompts">可以直接貼給 Codex 的指令</a></li>
+    <li><a href="#security">安全性：照順序做</a></li>
+    <li><a href="#twomachines">Mac 和 Windows 兩台怎麼同步</a></li>
+    <li><a href="#stuck">卡住的時候</a></li>
+  </ol>
+</nav>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="roles">
+  <h2><span class="num">01</span>先搞懂三個角色</h2>
+  <p class="sub">這是最大的觀念斷層。搞懂之後後面都很簡單。</p>
+
+  <p>
+    很多人以為「做網站」是把檔案上傳到某個主機。現在的做法不是這樣，而是三個角色分工：
+  </p>
+
+  <div class="roles">
+    <div class="role">
+      <div class="tag">Write</div>
+      <h4>你的電腦</h4>
+      <p>網頁檔案放這裡，Codex 在這裡幫你改。這是唯一「動手」的地方。</p>
+    </div>
+    <div class="role">
+      <div class="tag">Store</div>
+      <h4>GitHub</h4>
+      <p>倉庫。存每一版的歷史，改壞了可以還原，換電腦可以拿回來。</p>
+    </div>
+    <div class="role">
+      <div class="tag">Serve</div>
+      <h4>Cloudflare</h4>
+      <p>把網站送到全世界的訪客面前，順便處理網域、HTTPS、防護。</p>
+    </div>
+  </div>
+
+  <div class="flowline">你的電腦 ──── push ────▶ GitHub ──── 自動 ────▶ Cloudflare ──▶ 訪客</div>
+
+  <p>
+    設定好之後，<strong>你只需要碰第一個角色。</strong>Codex 改完檔案、送上 GitHub，
+    Cloudflare 會自己發現有新版本並重新發布，大約一兩分鐘後網站就更新了。
+    你不用再登入任何主機、不用拖拉檔案。
+  </p>
+
+  <div class="box ok">
+    <span class="t">順便認識三個詞</span>
+    <p>
+      <strong>repo（倉庫）</strong>＝你整個網站資料夾在 GitHub 上的那一份。<br />
+      <strong>commit（提交）</strong>＝存檔一次，並寫一句話說明改了什麼。<br />
+      <strong>push（推送）</strong>＝把本機的 commit 送上 GitHub。
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="github">
+  <h2><span class="num">02</span>為什麼需要 GitHub</h2>
+  <p class="sub">免費、五分鐘，而且是整條自動化的關鍵。</p>
+
+  <p>
+    技術上，Codex 不需要 GitHub 也能在你電腦上改檔案。<strong>但沒有 GitHub，你會少掉四件事：</strong>
+  </p>
+
+  <table class="tbl">
+    <tr><th>沒有 GitHub</th><th>有 GitHub</th></tr>
+    <tr><td>改壞了回不去</td><td>每一版都留著，隨時還原到昨天</td></tr>
+    <tr><td>電腦壞了網站原始檔就沒了</td><td>雲端有一份完整備份</td></tr>
+    <tr><td>Mac 和 Windows 各做各的</td><td>兩台同步同一份</td></tr>
+    <tr><td>每次都要手動部署</td><td>推上去就自動上線</td></tr>
+  </table>
+
+  <p>
+    第一項最重要。AI 改程式偶爾會改壞，<strong>「能回到上一版」是你敢放手讓它改的前提。</strong>
+    沒有這個，你每次都會提心吊膽，最後乾脆不敢改。
+  </p>
+
+  <div class="box warn">
+    <span class="t">真的不想開 GitHub 的話</span>
+    <p>
+      可以只用本機：在資料夾裡 <code>git init</code> 就有版本紀錄（這是本機的，不需要帳號），
+      然後用 <code>wrangler deploy</code> 直接從電腦發布到 Cloudflare。
+      缺點是沒有雲端備份、兩台電腦無法同步。建議還是開一個，GitHub 個人帳號免費。
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="setup">
+  <h2><span class="num">03</span>第一次設定</h2>
+  <p class="sub">只做一次，大約一小時。之後再也不用碰。</p>
+
+  <div class="step">
+    <h4><b>1</b>裝兩個工具</h4>
+    <p class="when">Node.js 和 Git。Codex 需要它們。</p>
+    <div class="os">Mac</div>
+    <p>
+      到 <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a> 下載 LTS 版安裝。<br />
+      Git 通常已內建，在「終端機」打 <code>git --version</code>，沒有的話系統會問你要不要裝，按同意。
+    </p>
+    <div class="os">Windows</div>
+    <p>
+      到 <a href="https://nodejs.org" target="_blank" rel="noopener">nodejs.org</a> 下載 LTS 版安裝。<br />
+      再到 <a href="https://git-scm.com" target="_blank" rel="noopener">git-scm.com</a> 下載 Git 安裝，全部按預設下一步就好。
+    </p>
+    <p>
+      裝完把視窗關掉重開，確認兩個都有：
+    </p>
+    <div class="code"><div class="label"><span>確認</span><button class="copy">複製</button></div><pre>node -v
+git --version</pre></div>
+  </div>
+
+  <div class="step">
+    <h4><b>2</b>裝 Codex</h4>
+    <p class="when">OpenAI 的指令列版本。這是能自動改檔案的那個。</p>
+    <div class="code"><div class="label"><span>Mac / Windows 都可以</span><button class="copy">複製</button></div><pre>npm install -g @openai/codex</pre></div>
+    <p>Mac 也可以改用 Homebrew：</p>
+    <div class="code"><div class="label"><span>Mac 替代做法</span><button class="copy">複製</button></div><pre>brew install --cask codex</pre></div>
+    <p>
+      裝好之後打 <code>codex</code> 就會啟動，第一次會請你登入 ChatGPT 帳號。
+    </p>
+    <div class="box warn">
+      <span class="t">注意</span>
+      <p>
+        ChatGPT 網頁裡的 Codex（雲端版）<strong>一定要接 GitHub</strong> 才能用。
+        你電腦上裝的這個指令列版本不用，它直接改你本機的檔案。兩個是不同東西，這份教學用的是指令列版本。
+      </p>
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><b>3</b>開 GitHub 帳號，建立倉庫</h4>
+    <p class="when">免費。註冊完第一件事就是開兩步驟驗證。</p>
+    <ol>
+      <li>到 <a href="https://github.com" target="_blank" rel="noopener">github.com</a> 註冊</li>
+      <li><strong>立刻開 2FA</strong>：Settings → Password and authentication → Two-factor authentication。用手機的驗證器 App。</li>
+      <li>右上角 ＋ → New repository。取個名字（例如 <code>my-site</code>），選 <strong>Private</strong>，其他不用勾，按 Create。</li>
+    </ol>
+    <p>
+      然後在你的網頁資料夾裡（用終端機 <code>cd</code> 進去），把它變成倉庫並推上去。
+      下面最後一行的網址換成你剛剛那個 repo 的網址：
+    </p>
+    <div class="code"><div class="label"><span>在網頁資料夾裡執行</span><button class="copy">複製</button></div><pre>git init
+git add .
+git commit -m "第一版"
+git branch -M main
+git remote add origin https://github.com/你的帳號/my-site.git
+git push -u origin main</pre></div>
+    <div class="box danger">
+      <span class="t">推上去之前先想三秒</span>
+      <p>
+        資料夾裡有沒有密碼、API 金鑰、客人資料？有的話<strong>先拿掉再推</strong>。
+        推上去的東西會留在歷史裡，事後刪檔案也清不掉。詳見第 7 節。
+      </p>
+    </div>
+  </div>
+
+  <div class="step">
+    <h4><b>4</b>把網域交給 Cloudflare 管</h4>
+    <p class="when">網域在哪買的都可以，不用搬家，只要改指向。</p>
+    <ol>
+      <li>到 <a href="https://dash.cloudflare.com" target="_blank" rel="noopener">dash.cloudflare.com</a> 註冊，<strong>一樣馬上開 2FA</strong></li>
+      <li>Add a domain → 輸入你的網域 → 選 Free 方案</li>
+      <li>Cloudflare 會給你<strong>兩個 nameserver 位址</strong>（長得像 <code>xxx.ns.cloudflare.com</code>）</li>
+      <li>回到你買網域的地方（GoDaddy、Namecheap、Gandi…），找「DNS 設定」或「名稱伺服器」，把原本的換成 Cloudflare 給的那兩個</li>
+      <li>等生效。通常幾分鐘到幾小時，最長 24 小時。Cloudflare 會寄信通知</li>
+    </ol>
+    <p>
+      生效之後，HTTPS 憑證 Cloudflare 會自動處理，你什麼都不用做。
+    </p>
+  </div>
+
+  <div class="step">
+    <h4><b>5</b>接上 GitHub，開啟自動部署</h4>
+    <p class="when">這一步做完，自動化就通了。</p>
+    <ol>
+      <li>Cloudflare 左邊選單 → <strong>Workers &amp; Pages</strong> → Create → Pages → <strong>Connect to Git</strong></li>
+      <li>授權 GitHub，選你剛剛那個 repo</li>
+      <li>如果你的網頁是純 HTML／CSS／JS（GPT 做的通常是），
+        <strong>Build command 留空</strong>，<strong>Build output directory 填 <code>/</code></strong></li>
+      <li>Save and Deploy</li>
+    </ol>
+    <p>
+      一兩分鐘後會給你一個 <code>xxx.pages.dev</code> 的網址，先用它確認網站長得對。
+    </p>
+  </div>
+
+  <div class="step">
+    <h4><b>6</b>綁上你自己的網域</h4>
+    <p class="when">最後一步。</p>
+    <ol>
+      <li>在剛剛那個 Pages 專案裡 → Custom domains → Set up a custom domain</li>
+      <li>輸入你的網域，按下去</li>
+      <li>因為網域已經在 Cloudflare 管，DNS 會自動設定好</li>
+    </ol>
+    <p>
+      然後到網域的 SSL/TLS 設定，把 <strong>Always Use HTTPS 打開</strong>。
+      這樣有人打 <code>http://</code> 會自動轉到安全連線。
+    </p>
+    <div class="box ok">
+      <span class="t">到這裡就完成了</span>
+      <p>你的網站上線了，而且接下來每次 push 都會自動更新。</p>
+    </div>
+  </div>
+
+  <div class="box warn">
+    <span class="t">關於 Pages 和 Workers</span>
+    <p>
+      Cloudflare 現在建議新專案用 <strong>Workers</strong>，Pages 仍然完整支援。
+      對純靜態網站來說 Pages 的 git 自動部署最簡單，先用它沒問題；
+      之後若要加後端功能（會員、資料庫、收費），再考慮搬到 Workers。
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="daily">
+  <h2><span class="num">04</span>日常：講一句話就上線</h2>
+  <p class="sub">設定完之後，每天就只剩這個循環。</p>
+
+  <div class="code"><div class="label"><span>打開 Codex</span><button class="copy">複製</button></div><pre>cd 你的網頁資料夾
+codex</pre></div>
+
+  <p>然後就是講話。例如：</p>
+
+  <div class="code wrap-code"><div class="label"><span>對話範例</span><button class="copy">複製</button></div><pre>首頁最上面那段標題太長，手機上會擠成四行。
+改成兩行以內，意思不要變。
+改完給我看改了哪裡，先不要 commit。</pre></div>
+
+  <p>
+    看過沒問題，再請它送上去：
+  </p>
+
+  <div class="code wrap-code"><div class="label"><span>發布</span><button class="copy">複製</button></div><pre>可以，commit 並 push。
+commit 訊息寫清楚改了什麼。</pre></div>
+
+  <p>
+    push 完大約一兩分鐘，Cloudflare 就更新好了。<strong>你全程沒有開過任何網站後台。</strong>
+  </p>
+
+  <h3>三個會讓結果差很多的習慣</h3>
+  <ul>
+    <li><strong>先看再 push。</strong>一律先說「先不要 commit」，確認了再放行。</li>
+    <li><strong>一次講一件事。</strong>一次丟五個要求，它會做到第三個就開始亂。</li>
+    <li><strong>說「不要動什麼」。</strong>例如「不要動配色」「不要改其他頁」。AI 很愛順手重構。</li>
+  </ul>
+
+  <h3>改壞了怎麼辦</h3>
+  <p>這就是 GitHub 的價值。還沒 push 的話：</p>
+  <div class="code"><div class="label"><span>丟掉所有未存檔的改動</span><button class="copy">複製</button></div><pre>git checkout -- .</pre></div>
+  <p>已經 push 上去而且網站壞了，到 Cloudflare 的 Pages 專案 → Deployments，
+    找到上一個正常的版本，按 <strong>Rollback</strong>。網站會立刻回到那一版。</p>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="agents">
+  <h2><span class="num">05</span>AGENTS.md — 給 Codex 的說明書</h2>
+  <p class="sub">放在資料夾根目錄，Codex 每次都會自己讀。這是最省時間的一個檔案。</p>
+
+  <p>
+    沒有這個檔案，你每次都要重講一次「這是什麼網站、不要動什麼」。
+    有了它，Codex 一開始就知道。<strong>在網頁資料夾裡建一個 <code>AGENTS.md</code></strong>，
+    內容照下面改成你的情況：
+  </p>
+
+  <div class="code wrap-code"><div class="label"><span>AGENTS.md 範本</span><button class="copy">複製</button></div><pre># 這個專案
+
+一個「請改成你的說明」的網站。純 HTML / CSS / JavaScript，沒有 build step。
+部署方式：push 到 GitHub 的 main，Cloudflare Pages 會自動發布。
+
+## 這是正式營運的網站
+
+已經有真實訪客在看。任何改動都要假設它馬上會上線。
+不確定的時候先問我，不要自己決定。
+
+## 規矩
+
+- 改完先給我看，不要自動 commit。我說可以才 commit 和 push。
+- 一次只做我要求的那一件事。不要順手重構、不要順手改排版、
+  不要順手「優化」我沒提到的檔案。
+- 不要新增套件或 build 工具。保持純 HTML/CSS/JS。
+- 絕對不要把密碼、API 金鑰、任何人的個資寫進檔案裡。
+- 寫中文註解，用繁體。
+
+## 檔案配置
+
+（這裡列出你的主要檔案，例如）
+- index.html      首頁
+- css/style.css   樣式
+- js/main.js      互動
+- images/         圖片
+
+## 樣式
+
+（填你的）
+- 主色：#xxxxxx
+- 字體：xxxx
+- 手機優先，一律用 375px 寬度檢查
+
+## 驗收
+
+改完告訴我：改了哪些檔案、改了什麼、我該怎麼確認它對了。</pre></div>
+
+  <div class="box ok">
+    <span class="t">為什麼這個檔案這麼重要</span>
+    <p>
+      「不要自動 commit」「一次只做一件事」「不要順手重構」這三條，
+      寫進檔案等於每次對話自動生效。否則你會一直在收拾它多做的事。
+    </p>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="prompts">
+  <h2><span class="num">06</span>可以直接貼給 Codex 的指令</h2>
+  <p class="sub">三段。照順序用。</p>
+
+  <h3>第一段：讓它幫你完成設定</h3>
+  <p>裝好 Codex、在網頁資料夾裡打開它之後，第一句就貼這個：</p>
+
+  <div class="code wrap-code"><div class="label"><span>初次設定</span><button class="copy">複製</button></div><pre>我是網頁新手。這個資料夾裡是一個用 AI 做出來的靜態網站
+（HTML / CSS / JavaScript，沒有 build step）。
+
+我要把它放上 Cloudflare Pages，之後用跟你對話的方式更新。
+我已經有 GitHub 帳號和一個買好的網域。
+
+請你一步一步帶我，每一步都要：
+- 先用白話說這一步在做什麼、為什麼要做
+- 給我可以直接複製的指令
+- 告訴我怎麼確認這一步成功了
+- 等我回報結果，再進行下一步。不要一次全做完
+
+要做的事：
+1. 先看一遍這個資料夾，告訴我裡面有什麼、哪個是首頁
+2. 檢查有沒有不該公開的東西（密碼、API 金鑰、別人的個資、
+   .env 檔、備份檔）。有的話先告訴我，不要急著處理
+3. 建立合適的 .gitignore
+4. 建立 AGENTS.md，內容根據你看到的這個專案來寫
+5. git init、第一次 commit、推上我的 GitHub repo
+
+重要：
+- 不要改動我網頁本身的內容和外觀，這次只做上線準備
+- 每一步做完停下來等我確認
+- 你覺得我漏掉什麼重要的事，直接說</pre></div>
+
+  <h3>第二段：日常改東西</h3>
+  <p>這是模板，把中間換成你要改的事：</p>
+
+  <div class="code wrap-code"><div class="label"><span>日常需求</span><button class="copy">複製</button></div><pre>現況：（現在實際會發生什麼，不是你猜的，是你看到的）
+期望：（應該變成怎樣）
+為什麼：（哪個真實情況讓你想改）
+不要動：（哪些地方維持原樣）
+驗收：（我會怎麼確認它好了）
+
+改完先給我看，不要 commit。</pre></div>
+
+  <div class="box ok">
+    <span class="t">這五行值得背起來</span>
+    <p>
+      最常被省略的是「為什麼」和「驗收」。講了「為什麼」，AI 常會給你比你想的更好的做法；
+      講了「驗收」，才不會來回三次還不對。
+    </p>
+  </div>
+
+  <h3>第三段：定期健檢</h3>
+  <p>每隔一陣子跑一次，特別是改了很多之後：</p>
+
+  <div class="code wrap-code"><div class="label"><span>健檢</span><button class="copy">複製</button></div><pre>幫我檢查這個網站，只診斷，不要改任何東西。
+
+1. 安全：有沒有把金鑰、密碼、個資寫在程式裡？
+   前端 JavaScript 裡有沒有任何「不該被訪客看到」的東西？
+2. 會壞掉的地方：有沒有抓不到的錯誤、寫錯的連結、
+   載入失敗卻沒有任何提示的地方？
+3. 手機：用 375px 寬檢查每一頁，有沒有跑版、文字太小、
+   按鈕太靠近點不到？
+4. 狀態：會載入資料的地方，載入中和失敗時分別長什麼樣？
+   是不是空白？空白看起來就像壞掉。
+5. 速度：有沒有特別大的圖片沒有壓縮？
+
+每一條告訴我：在哪個檔案第幾行、問題是什麼、
+具體會發生什麼事、你建議怎麼改。
+照嚴重程度排序，告訴我該先修哪三個。
+不要動程式，我看完再決定。</pre></div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="security">
+  <h2><span class="num">07</span>安全性：照順序做</h2>
+  <p class="sub">由上往下，前三項做完就擋掉九成的問題。</p>
+
+  <div class="sec must">
+    <div class="rank">1</div>
+    <div class="body">
+      <h4>金鑰永遠不要進 repo，也不要進前端</h4>
+      <p>
+        這是 AI 做的網頁最常見、也最貴的錯。<strong>任何寫在 HTML 或 JavaScript 裡的東西，
+        訪客按右鍵檢視原始碼就看得到</strong>——包括寫在註解裡的。
+        API 金鑰、資料庫密碼、信箱密碼，一個都不能放。
+        已經不小心推上 GitHub 的，刪檔案沒有用，<strong>要去原服務把那把金鑰作廢重發</strong>。
+      </p>
+    </div>
+  </div>
+
+  <div class="sec must">
+    <div class="rank">2</div>
+    <div class="body">
+      <h4>GitHub 和 Cloudflare 都開兩步驟驗證</h4>
+      <p>
+        這兩個帳號被盜，等於網站和網域都被拿走。用手機驗證器 App，不要用簡訊。
+        五分鐘的事，而且是唯一真正不可取代的防線。
+      </p>
+    </div>
+  </div>
+
+  <div class="sec must">
+    <div class="rank">3</div>
+    <div class="body">
+      <h4>建好 .gitignore</h4>
+      <p>
+        讓某些檔案永遠不會被推上去。至少要包含 <code>.env</code>、<code>*.key</code>、
+        <code>node_modules/</code>、還有你電腦上的備份和草稿資料夾。
+        第 6 節第一段指令會請 Codex 幫你建。
+      </p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="rank">4</div>
+    <div class="body">
+      <h4>加上安全標頭</h4>
+      <p>
+        在網站根目錄建一個叫 <code>_headers</code> 的檔案（沒有副檔名），
+        Cloudflare Pages 會自動套用。下面這組很安全，不會弄壞現有網站。
+      </p>
+    </div>
+  </div>
+
+  <div class="code"><div class="label"><span>_headers</span><button class="copy">複製</button></div><pre>/*
+  X-Frame-Options: DENY
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()</pre></div>
+
+  <div class="box warn">
+    <span class="t">關於 CSP</span>
+    <p>
+      還有一個叫 <code>Content-Security-Policy</code> 的標頭，防護力最強，
+      但<strong>設錯會讓整個網站的 JavaScript 靜默失效</strong>——畫面看起來正常，按鈕就是沒反應。
+      等你比較熟了再加，而且加完一定要把每一頁、每個按鈕實際點過一遍。
+    </p>
+  </div>
+
+  <div class="sec">
+    <div class="rank">5</div>
+    <div class="body">
+      <h4>有表單的話，加 Turnstile</h4>
+      <p>
+        只要你的網站有任何「訪客可以送出東西」的地方（聯絡表單、預約、留言），
+        沒有防護的話幾週內就會開始收到機器人灌的垃圾。
+        Cloudflare 的 <strong>Turnstile</strong> 免費，不用訪客點圖片選紅綠燈。
+        在 Cloudflare 後台開一個，把它給的程式碼貼進表單。
+      </p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="rank">6</div>
+    <div class="body">
+      <h4>打開 Cloudflare 免費就有的防護</h4>
+      <p>
+        網域設定裡找這幾個打開：<strong>Always Use HTTPS</strong>（強制加密連線）、
+        <strong>Bot Fight Mode</strong>（擋掉明顯的機器人流量）、
+        <strong>Automatic HTTPS Rewrites</strong>。都不用錢，開了就有。
+      </p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="rank">7</div>
+    <div class="body">
+      <h4>只收你真的需要的資料</h4>
+      <p>
+        如果表單會收到姓名、電話、Email，那就是個資，你有保管責任。
+        <strong>最安全的個資是沒有收的個資。</strong>想清楚每個欄位是不是真的需要。
+        絕對不要把收到的資料存在前端看得到的地方。
+      </p>
+    </div>
+  </div>
+
+  <div class="sec">
+    <div class="rank">8</div>
+    <div class="body">
+      <h4>定期確認備份真的在</h4>
+      <p>
+        GitHub 上有一份就算備份，但要確認它是最新的——
+        有些人改了三個月都沒 push。每個月打開 GitHub 看一眼最後更新時間就好。
+      </p>
+    </div>
+  </div>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="twomachines">
+  <h2><span class="num">08</span>Mac 和 Windows 兩台怎麼同步</h2>
+  <p class="sub">這正是 GitHub 存在的理由。</p>
+
+  <p>第二台電腦上，裝好 Node.js、Git、Codex 之後，把 repo 抓下來：</p>
+  <div class="code"><div class="label"><span>第二台電腦</span><button class="copy">複製</button></div><pre>git clone https://github.com/你的帳號/my-site.git
+cd my-site
+codex</pre></div>
+
+  <p>之後的規矩只有一條，但一定要遵守：</p>
+
+  <div class="box danger">
+    <span class="t">每次開工前先拉最新的</span>
+    <p>
+      坐下來要改東西之前，先在資料夾裡執行 <code>git pull</code>。<br />
+      忘記拉就直接改，兩台會改到不同版本，之後合併會很痛苦。
+      養成「打開 Codex 之前先 pull」的習慣。
+    </p>
+  </div>
+
+  <p>
+    另外，<strong>網站不依賴你的電腦。</strong>電腦關機、壞掉、丟了，網站照樣在線上跑，
+    因為它跑在 Cloudflare 上。電腦只是你改東西的工作檯。
+  </p>
+</section>
+
+<!-- ══════════════════════════════════════════ -->
+<section id="stuck">
+  <h2><span class="num">09</span>卡住的時候</h2>
+  <p class="sub">新手最常遇到的五種。</p>
+
+  <table class="tbl">
+    <tr><th>狀況</th><th>通常是</th></tr>
+    <tr>
+      <td>推不上去，說 permission denied</td>
+      <td>GitHub 登入沒過。重新執行一次 push，會跳出登入視窗，登入你的 GitHub 帳號。</td>
+    </tr>
+    <tr>
+      <td>改完 push 了，網站沒變</td>
+      <td>先等兩分鐘。還是沒變就去 Cloudflare 的 Pages → Deployments 看最新那筆是不是 Failed，
+        點進去看錯誤訊息，整段貼給 Codex。</td>
+    </tr>
+    <tr>
+      <td>網站打開是白的</td>
+      <td>多半是 JavaScript 出錯。在網頁上按 F12（Mac 是 ⌥⌘I）打開 Console，
+        把紅色的錯誤整段複製貼給 Codex。</td>
+    </tr>
+    <tr>
+      <td>網域打不開</td>
+      <td>nameserver 還沒生效，再等等。超過 24 小時就回去確認買網域那邊有沒有改對。</td>
+    </tr>
+    <tr>
+      <td>Codex 改壞了</td>
+      <td>還沒 push → <code>git checkout -- .</code>。已經上線 → Cloudflare Deployments 按 Rollback。</td>
+    </tr>
+  </table>
+
+  <h3>最後一個建議</h3>
+  <p>
+    <strong>遇到看不懂的錯誤訊息，整段複製貼給 Codex，不要自己翻譯。</strong>
+    原文的錯誤訊息裡有檔名、行號、錯誤代碼，那些才是能解決問題的資訊。
+    你用自己的話轉述一次，反而把關鍵弄丟了。
+  </p>
+</section>
+
+<footer>
+  2026-12-30 · 這份文件可以直接丟給 Codex 讀，它會知道你的設定長什麼樣。
+</footer>
+
+</div>
+
+<script src="app.js"></script>
+</body>
+</html>

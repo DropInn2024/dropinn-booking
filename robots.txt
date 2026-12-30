@@ -18,4 +18,7 @@ Disallow: /untilnexttime
 Disallow: /restoretheblank
 Disallow: /404.html
 
+# 給朋友看的技術教學，跟雫旅無關，不要收錄
+Disallow: /codex/
+
 Sitemap: https://dropinn.tw/sitemap.xml
