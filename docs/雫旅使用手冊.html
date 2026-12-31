@@ -1,0 +1,603 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>雫旅 Drop Inn — 使用手冊</title>
+<meta name="robots" content="noindex, nofollow" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet" />
+<style>
+  :root{
+    --ink:#2b2724; --body:#4a443e; --muted:#8a817a;
+    --bg:#faf8f5; --card:#ffffff; --line:#e6e0d8;
+    --accent:#8a5a3b; --accent-soft:#f3ece4;
+    --warn-bg:#fdf6ec; --warn-line:#e0c9a6; --warn-ink:#8a5f28;
+    --danger-bg:#fdf1f0; --danger-line:#e5c2bd; --danger-ink:#9c4a3d;
+    --ok-bg:#f1f6f1; --ok-line:#c3d6c3; --ok-ink:#4a6b4a;
+    --mono:'JetBrains Mono',ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--bg); color:var(--body);
+    font-family:'Noto Sans TC',system-ui,-apple-system,"Segoe UI",sans-serif;
+    font-size:16px; line-height:1.85; font-weight:300;
+    letter-spacing:0.01em;
+  }
+  .wrap{max-width:760px; margin:0 auto; padding:0 20px 120px}
+
+  /* ── 標頭 ── */
+  header{padding:72px 0 44px; border-bottom:1px solid var(--line); margin-bottom:8px}
+  .eyebrow{font-size:11px; letter-spacing:0.36em; text-transform:uppercase; color:var(--muted); margin-bottom:18px}
+  h1{font-size:30px; line-height:1.4; font-weight:500; color:var(--ink); margin:0 0 18px; letter-spacing:0.02em}
+  .lede{font-size:16px; color:var(--body); margin:0}
+  .lede strong{font-weight:500; color:var(--ink)}
+
+  /* ── 目錄 ── */
+  nav.toc{margin:36px 0 0; padding:22px 24px; background:var(--card); border:1px solid var(--line); border-radius:12px}
+  nav.toc div{font-size:11px; letter-spacing:0.28em; text-transform:uppercase; color:var(--muted); margin-bottom:14px}
+  nav.toc ol{margin:0; padding-left:1.3em}
+  nav.toc li{margin:5px 0}
+  nav.toc a{color:var(--body); text-decoration:none; border-bottom:1px solid transparent}
+  nav.toc a:hover{color:var(--accent); border-bottom-color:var(--accent)}
+
+  /* ── 區塊 ── */
+  section{padding-top:56px}
+  h2{
+    font-size:21px; font-weight:500; color:var(--ink); margin:0 0 6px;
+    letter-spacing:0.03em; line-height:1.5;
+  }
+  h2 .num{
+    display:inline-block; min-width:1.9em; color:var(--accent);
+    font-family:var(--mono); font-size:15px; font-weight:500;
+  }
+  .sub{font-size:13px; color:var(--muted); margin:0 0 26px; padding-left:1.9em}
+  h3{font-size:16px; font-weight:500; color:var(--ink); margin:34px 0 10px; letter-spacing:0.02em}
+  p{margin:0 0 16px}
+  strong{font-weight:500; color:var(--ink)}
+  a{color:var(--accent)}
+  ul,ol{margin:0 0 16px; padding-left:1.4em}
+  li{margin:7px 0}
+  hr{border:none; border-top:1px solid var(--line); margin:44px 0}
+
+  /* ── 三個角色圖 ── */
+  .roles{display:grid; gap:12px; margin:0 0 24px}
+  @media(min-width:640px){ .roles{grid-template-columns:repeat(3,1fr)} }
+  .role{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:20px 18px; position:relative;
+  }
+  .role .tag{font-size:10px; letter-spacing:0.22em; text-transform:uppercase; color:var(--muted)}
+  .role h4{margin:8px 0 8px; font-size:16px; font-weight:500; color:var(--ink)}
+  .role p{margin:0; font-size:13.5px; line-height:1.75}
+  .flowline{
+    text-align:center; color:var(--muted); font-family:var(--mono);
+    font-size:12px; letter-spacing:0.1em; margin:0 0 28px;
+  }
+
+  /* ── 程式碼 ── */
+  .code{
+    position:relative; background:#2b2724; color:#e8e2da; border-radius:10px;
+    margin:0 0 18px; overflow:hidden;
+  }
+  .code .label{
+    display:flex; justify-content:space-between; align-items:center; gap:10px;
+    padding:9px 14px; background:rgba(255,255,255,.05);
+    font-size:11px; letter-spacing:0.14em; text-transform:uppercase; color:#b5aca2;
+  }
+  .code pre{
+    margin:0; padding:16px 14px; overflow-x:auto;
+    font-family:var(--mono); font-size:13px; line-height:1.75;
+    white-space:pre; -webkit-overflow-scrolling:touch;
+  }
+  .code.wrap-code pre{white-space:pre-wrap; word-break:break-word}
+  .copy{
+    flex:0 0 auto; background:rgba(255,255,255,.1); color:#e8e2da;
+    border:none; border-radius:6px; padding:5px 11px; cursor:pointer;
+    font-family:inherit; font-size:11px; letter-spacing:0.1em;
+  }
+  .copy:hover{background:rgba(255,255,255,.2)}
+  .copy.done{background:#4a6b4a; color:#fff}
+  code{
+    font-family:var(--mono); font-size:0.88em; background:var(--accent-soft);
+    color:var(--accent); padding:2px 5px; border-radius:4px; word-break:break-word;
+  }
+
+  /* ── 方塊 ── */
+  .box{border-radius:10px; padding:16px 18px; margin:0 0 20px; font-size:14.5px; line-height:1.8}
+  .box p:last-child{margin-bottom:0}
+  .box .t{font-weight:500; display:block; margin-bottom:5px}
+  .warn{background:var(--warn-bg); border:1px solid var(--warn-line)}
+  .warn .t{color:var(--warn-ink)}
+  .danger{background:var(--danger-bg); border:1px solid var(--danger-line)}
+  .danger .t{color:var(--danger-ink)}
+  .ok{background:var(--ok-bg); border:1px solid var(--ok-line)}
+  .ok .t{color:var(--ok-ink)}
+
+  /* ── 步驟 ── */
+  .step{
+    background:var(--card); border:1px solid var(--line); border-radius:12px;
+    padding:22px 22px 8px; margin:0 0 14px;
+  }
+  .step > h4{
+    margin:0 0 4px; font-size:16px; font-weight:500; color:var(--ink);
+    display:flex; gap:11px; align-items:baseline;
+  }
+  .step > h4 b{
+    flex:0 0 auto; font-family:var(--mono); font-size:12px; font-weight:500;
+    color:#fff; background:var(--accent); border-radius:5px;
+    padding:3px 8px; line-height:1.4;
+  }
+  .step .when{font-size:12px; color:var(--muted); margin:0 0 14px; padding-left:38px}
+  .os{font-size:11px; letter-spacing:0.18em; text-transform:uppercase; color:var(--muted); margin:14px 0 6px}
+
+  /* ── 表格 ── */
+  .tbl{width:100%; border-collapse:collapse; margin:0 0 20px; font-size:14px}
+  .tbl th,.tbl td{text-align:left; padding:10px 12px; border-bottom:1px solid var(--line); vertical-align:top}
+  .tbl th{font-weight:500; color:var(--ink); font-size:12px; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted)}
+  .tbl td:first-child{white-space:nowrap; color:var(--ink)}
+  @media(max-width:560px){
+    .tbl td:first-child{white-space:normal}
+    .tbl th,.tbl td{padding:9px 8px; font-size:13.5px}
+  }
+
+  /* ── 安全清單 ── */
+  .sec{display:flex; gap:14px; padding:16px 0; border-bottom:1px solid var(--line)}
+  .sec:last-child{border-bottom:none}
+  .sec .rank{
+    flex:0 0 auto; width:26px; height:26px; border-radius:50%;
+    display:grid; place-items:center; font-family:var(--mono); font-size:12px;
+    background:var(--accent-soft); color:var(--accent);
+  }
+  .sec.must .rank{background:var(--danger-ink); color:#fff}
+  .sec .body h4{margin:2px 0 5px; font-size:15px; font-weight:500; color:var(--ink)}
+  .sec .body p{margin:0; font-size:14px; line-height:1.78}
+
+  footer{margin-top:72px; padding-top:28px; border-top:1px solid var(--line); font-size:13px; color:var(--muted)}
+
+  /* ── 列印／匯出 PDF ─────────────────────────────── */
+  @page { margin: 16mm 14mm; }
+  @media print {
+    /* 深色程式碼區塊預設不會印出背景，要明講 */
+    *, *::before, *::after { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+    body { background: #fff; font-size: 11.5pt; }
+    .wrap { max-width: none; padding: 0; }
+    .copy { display: none; }                 /* 紙上按不了 */
+    /* 三欄卡片在紙上是一個不能切的整塊，放不下就整組跳頁，
+       會在前一頁留下一大片空白。印的時候讓它們各自成塊。 */
+    .roles { display: block; }
+    .roles .role { margin-bottom: 9px; }
+    header { padding-top: 0; }
+    section { padding-top: 26px; }
+    /* 這幾種東西被切成兩頁會很難讀 */
+    /* .step 不列入：步驟框很高，整塊不准斷會在前一頁留下大片空白。
+       讓它可以斷，裡面的小區塊（.code/.box）各自不斷就夠了。 */
+    .code, .box, .role, .sec, tr, h2, h3 { break-inside: avoid; page-break-inside: avoid; }
+    p, li { orphans: 2; widows: 2; }
+    h2, h3 { break-after: avoid; page-break-after: avoid; }
+    .code pre { white-space: pre-wrap; word-break: break-word; }
+    nav.toc { break-after: page; page-break-after: always; }
+    a { color: inherit; text-decoration: none; }
+    a[href^="http"]::after { content: " (" attr(href) ")"; font-size: 9pt; color: #8a817a; }
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <div class="eyebrow">Drop Inn · Operator Manual</div>
+  <h1>雫旅 使用手冊</h1>
+  <p class="lede">
+    這份只寫<strong>「怎麼用」</strong>——後台哪個分頁做什麼、訂單怎麼跑、錢怎麼算、出事先看哪裡。
+    部署、備份、換電腦寫在 <code>docs/營運手冊.md</code>，那邊是唯一來源，這裡不重寫一遍，只在需要的地方指過去。
+  </p>
+</header>
+
+<nav class="toc">
+  <div>目錄</div>
+  <ol>
+    <li><a href="#scope">這份手冊的分工</a></li>
+    <li><a href="#system">系統長什麼樣</a></li>
+    <li><a href="#admin">後台：九個分頁</a></li>
+    <li><a href="#order">一張訂單的一生</a></li>
+    <li><a href="#finance">財務：三個記帳錨點</a></li>
+    <li><a href="#booking">訂房開放與關房</a></li>
+    <li><a href="#routine">固定要做的事</a></li>
+    <li><a href="#trouble">出事了怎麼辦</a></li>
+    <li><a href="#traps">改東西之前先看</a></li>
+    <li><a href="#todo">現在還沒做完的</a></li>
+  </ol>
+</nav>
+
+<!-- ══════════════ 1 ══════════════ -->
+<section id="scope">
+  <h2><span class="num">01</span>這份手冊的分工</h2>
+  <p class="sub">先講清楚哪件事寫在哪，才不會同一件事有兩個版本</p>
+
+  <p>
+    專案裡有五份文件，各管一塊，<strong>刻意不重疊</strong>。看到任何一份開始重複另一份的內容，
+    那就是該刪的時候——兩份一定會不同步，而且不同步不會報錯。
+  </p>
+
+  <table class="tbl">
+    <tr><th>文件</th><th>管什麼</th></tr>
+    <tr><td><strong>這一份</strong></td><td>日常怎麼操作、錢怎麼算、出事先看哪裡</td></tr>
+    <tr><td>營運手冊</td><td>部署、備份、還原、換電腦、排程、帳號費用</td></tr>
+    <tr><td>怎麼提需求與審查</td><td>想改東西的時候怎麼開口；兩段可以直接貼的審查提示詞</td></tr>
+    <tr><td>模組化與銷售說明</td><td>相依關係；要賣系統或幫同業架站前先看</td></tr>
+    <tr><td>_design-system</td><td>顏色、字級、間距的規範</td></tr>
+  </table>
+
+  <div class="box ok">
+    <span class="t">判斷標準</span>
+    <p>改一件事，要改幾個地方？<strong>超過一個，就是有問題。</strong>這句話對文件跟對程式一樣適用。</p>
+  </div>
+</section>
+
+<hr />
+
+<!-- ══════════════ 2 ══════════════ -->
+<section id="system">
+  <h2><span class="num">02</span>系統長什麼樣</h2>
+  <p class="sub">四個零件，各自獨立，壞一個不會全倒</p>
+
+  <div class="roles">
+    <div class="role">
+      <div class="tag">前台</div>
+      <h4>Pages</h4>
+      <p>所有 HTML／CSS／JS／圖片。push 到 <code>main</code> 就自動上線。</p>
+    </div>
+    <div class="role">
+      <div class="tag">後端</div>
+      <h4>Worker</h4>
+      <p>全部 <code>/api/*</code> 跟四組排程。<code>worker/src/</code> 底下。</p>
+    </div>
+    <div class="role">
+      <div class="tag">資料</div>
+      <h4>D1 ＋ R2</h4>
+      <p>訂單、財務、設定都在 D1；照片跟備份在 R2。信由 Resend 寄。</p>
+    </div>
+  </div>
+
+  <div class="box danger">
+    <span class="t">最重要的一句</span>
+    <p>
+      <strong>部署不會跑 migration。</strong>推上去只會換程式，不會動資料庫結構。
+      要改資料表得另外手動跑，而且正式資料庫的 schema 才是真相——不要相信 migration 檔案。
+    </p>
+  </div>
+
+  <h3>網址清單</h3>
+  <table class="tbl">
+    <tr><th>網址</th><th>是什麼</th><th>給誰</th></tr>
+    <tr><td>/</td><td>首頁、線上訂房</td><td>客人</td></tr>
+    <tr><td>/howtogetlost/</td><td>旅遊手冊</td><td>客人</td></tr>
+    <tr><td>/ourpinkypromise/</td><td>住宿約定</td><td>客人</td></tr>
+    <tr><td>/explore/</td><td>行程 · 租車總覽</td><td>客人</td></tr>
+    <tr><td>/explore/tours/</td><td>行程</td><td>客人</td></tr>
+    <tr><td>/explore/rental/</td><td>租車</td><td>客人</td></tr>
+    <tr><td>/explore/ferry/</td><td>船票代訂</td><td>客人</td></tr>
+    <tr><td>/drift/</td><td>漂流（景點、遊記、照片）</td><td>客人</td></tr>
+    <tr><td>/gallery/</td><td>THE SPACE 空間相簿</td><td>客人</td></tr>
+    <tr><td>/checkin-booklet/</td><td>入住手冊（印刷版）</td><td>客人</td></tr>
+    <tr><td>/notforyou/home/</td><td><strong>主後台</strong></td><td>你</td></tr>
+    <tr><td>/notforyou/tours/</td><td>行程租車 · 財報</td><td>你</td></tr>
+    <tr><td>/notforyou/poster/</td><td>海報版模</td><td>你</td></tr>
+    <tr><td>/restoretheblank/</td><td>房務</td><td>房務</td></tr>
+    <tr><td>/handshake/login/</td><td>島嶼同路人（同業）</td><td>同業</td></tr>
+    <tr><td>/website/</td><td>設計預覽室</td><td>你</td></tr>
+  </table>
+
+  <div class="box warn">
+    <span class="t">「給你自己」的頁面，HTML 是公開的</span>
+    <p>
+      後台頁面本身任何人都打得開，<strong>擋的是 API 不是頁面</strong>——沒有 token 什麼資料都讀不到，
+      但「後台長什麼樣、有哪些功能」是看得到的。所以不要把任何秘密寫進頁面裡，包括註解。
+    </p>
+  </div>
+</section>
+
+<hr />
+
+<!-- ══════════════ 3 ══════════════ -->
+<section id="admin">
+  <h2><span class="num">03</span>後台：九個分頁</h2>
+  <p class="sub">/notforyou/home/ ——登入之後最上面那排</p>
+
+  <table class="tbl">
+    <tr><th>分頁</th><th>看什麼 / 改什麼</th></tr>
+    <tr><td>總覽</td><td>近期訂單、今日狀態。手動新增訂單也在這（電話訂房走這裡）</td></tr>
+    <tr><td>訂單</td><td>訂房日曆、所有訂單、改狀態改金額、開放／關閉日期</td></tr>
+    <tr><td>財務</td><td>月報年報、其他收支、每月固定支出、詳細報表</td></tr>
+    <tr><td>獲利模型</td><td>折扣方案試算：公開折 vs 議價才給、每晚折固定 vs 階梯</td></tr>
+    <tr><td>房務</td><td>房務日曆、每月房務成本、額外項目</td></tr>
+    <tr><td>同業</td><td>同業日曆、夥伴清單、推薦記錄與退佣</td></tr>
+    <tr><td>漂流</td><td>景點（分類／區域）、待確認的客人投稿照片與遊記</td></tr>
+    <tr><td>行程租車</td><td>商品、訂單、成本與佣金</td></tr>
+    <tr><td>工具 &amp; 設定</td><td>下面單獨講，最容易忘的東西都在這</td></tr>
+  </table>
+
+  <h3>工具 &amp; 設定裡面有什麼</h3>
+  <p>這一頁平常不會開，但是<strong>所有「寫死之外、你可以自己改」的東西都在這</strong>。按用途分：</p>
+
+  <table class="tbl">
+    <tr><th>區塊</th><th>內容</th></tr>
+    <tr><td>入住與退房</td><td>入住時間、退房時間、延後退房每小時、小幫手時間</td></tr>
+    <tr><td>房型與房價</td><td>每間基本人數、加床上限、開放的包棟規模（3／4／5 間）、房價、加床價、訂金比例</td></tr>
+    <tr><td>匯款帳號</td><td>只有這裡能填，而且只有你能填</td></tr>
+    <tr><td>開放訂房範圍</td><td>自動往後幾個月，或指定開放到某一天（見第 6 節）</td></tr>
+    <tr><td>關閉日期</td><td>選一段日期關掉，填原因（原因只有你看得到）</td></tr>
+    <tr><td>花火節時程</td><td>年份、期間、官方連結</td></tr>
+    <tr><td>供應商聯絡電話</td><td>臨時要找人的時候</td></tr>
+    <tr><td>財務目標</td><td>年度淨利目標</td></tr>
+    <tr><td>淡季折扣試算</td><td>折下去到底賺不賺</td></tr>
+    <tr><td>客人收到什麼</td><td>哪些字後台可改、哪些寫死、客人會收到哪幾封信、看得到哪些頁</td></tr>
+    <tr><td>系統自我檢查</td><td>跑一次，看哪裡不對；「可修復的問題」可以預覽再執行</td></tr>
+    <tr><td>資料工具</td><td>匯出訂單 CSV、手動標完成、年度支出、下載備份</td></tr>
+  </table>
+
+  <div class="box ok">
+    <span class="t">養成一個習慣</span>
+    <p>
+      要改任何數字之前，先來這一頁找。<strong>如果這裡找得到，就不要叫人改程式。</strong>
+      改程式要重新部署、會留下第二個真相、而且你下次會忘記改過。
+    </p>
+  </div>
+</section>
+
+<hr />
+
+<!-- ══════════════ 4 ══════════════ -->
+<section id="order">
+  <h2><span class="num">04</span>一張訂單的一生</h2>
+  <p class="sub">四個狀態，其中兩個轉換是系統自己做的</p>
+
+  <table class="tbl">
+    <tr><th>狀態</th><th>意思</th><th>怎麼離開這個狀態</th></tr>
+    <tr><td>洽談中</td><td>客人送出表單了，訂金還沒進來</td><td>收到訂金 → 你改成「已付訂」<br /><strong>滿 48 小時沒動 → 系統自動取消</strong>（滿 40 小時先寄提醒）</td></tr>
+    <tr><td>已付訂</td><td>訂金收了，日期鎖住了</td><td>退房隔天早上，尾款結清的話<strong>系統自動標「完成」</strong>並寄感謝信</td></tr>
+    <tr><td>完成</td><td>住完、錢收齊</td><td>終點</td></tr>
+    <tr><td>取消</td><td>客人取消，或 48 小時逾時</td><td>終點。日期立刻放回去</td></tr>
+  </table>
+
+  <div class="box warn">
+    <span class="t">尾款沒結清就不會自動完成</span>
+    <p>
+      退房隔天沒看到自動標完成、也沒收到感謝信，<strong>第一個要查的是尾款有沒有登錄</strong>，
+      不是系統壞了。確認錢收了就用「工具 → 手動標完成」。
+    </p>
+  </div>
+
+  <p>完整的四組排程（幾點跑、做什麼）寫在營運手冊第七節，這裡只列會動到訂單狀態的那兩條。</p>
+
+  <h3>電話訂房</h3>
+  <p>
+    走「總覽 → 新增訂單」。手動建的訂單一樣會佔日期、一樣會進財務，
+    差別只在客人沒有收到確認信的那套流程——要不要補寄看情況。
+  </p>
+</section>
+
+<hr />
+
+<!-- ══════════════ 5 ══════════════ -->
+<section id="finance">
+  <h2><span class="num">05</span>財務：三個記帳錨點</h2>
+  <p class="sub">這一節最容易記錯，記錯會以為帳對不起來</p>
+
+  <p>同一張訂單的收入跟成本，<strong>不一定落在同一個月</strong>。三個數字各自掛在不同的日期上：</p>
+
+  <table class="tbl">
+    <tr><th>項目</th><th>算進哪個月</th><th>為什麼</th></tr>
+    <tr><td>營收</td><td><strong>入住</strong>的那個月</td><td>房間是那個月被佔用的</td></tr>
+    <tr><td>房務成本</td><td><strong>退房</strong>的那個月</td><td>清潔是退房之後才發生</td></tr>
+    <tr><td>固定支出</td><td><strong>你自己填的年月</strong></td><td>水電房租跟訂單無關</td></tr>
+  </table>
+
+  <p>
+    所以一張<strong>跨月</strong>的訂單（例如 3/30 入住、4/2 退房），營收記三月、房務記四月。
+    這不是 bug，是刻意的。看月報發現「三月有收入但房務是零」，先想想是不是跨月。
+  </p>
+
+  <h3>兩個看法，不要混在一起看</h3>
+  <table class="tbl">
+    <tr><td><strong>實際入袋</strong></td><td>這個月實際進帳多少，看現金流用</td></tr>
+    <tr><td><strong>本業表現</strong></td><td>把一次性的、不是本業的拿掉，看經營狀況用</td></tr>
+  </table>
+  <p>兩個數字不一樣是正常的。要比目標的時候，<strong>目標也要換算成同一個口徑</strong>，不然是在比兩件事。</p>
+
+  <div class="box danger">
+    <span class="t">現在淨利是高估的</span>
+    <p>
+      上架商品裡有 <strong>17 項沒有填成本</strong>。沒填成本＝系統當作零成本，
+      所以報表上的淨利比實際高。填完之前，淨利那個數字不要拿來做決策。
+    </p>
+  </div>
+</section>
+
+<hr />
+
+<!-- ══════════════ 6 ══════════════ -->
+<section id="booking">
+  <h2><span class="num">06</span>訂房開放與關房</h2>
+  <p class="sub">兩個獨立的機制，不要搞混</p>
+
+  <h3>開放範圍：預設是滾動的</h3>
+  <p>
+    預設<strong>以今天為準，往後開六個月</strong>。意思是它每天自己往前走一天，
+    你什麼都不用做。六個月之後的日期客人訂不到。
+  </p>
+  <p>
+    如果某個檔期要提早開賣（例如花火節），到「工具 → 開放訂房範圍」填<strong>指定開放到某一天</strong>。
+    這個日期欄會<strong>蓋過</strong>滾動設定。要回到自動滾動就按「清空」把它留白。
+  </p>
+
+  <div class="box warn">
+    <span class="t">填了指定日期就不會再自己往前走</span>
+    <p>
+      指定日期是固定的一天，不會跟著時間推進。填了之後如果忘記清空，
+      某一天開放範圍就會開始越縮越短，最後變成完全訂不到。<strong>設過一次就記得回來清掉。</strong>
+    </p>
+  </div>
+
+  <h3>關房：關掉已經開放的某幾天</h3>
+  <p>
+    「工具 → 關閉日期」，選一段日期、填原因。<strong>原因只有你看得到</strong>，客人只看到不能選。
+    已經關掉的會列在下面，可以解除。
+  </p>
+  <p>
+    <strong>農曆年要自己關。</strong>系統不知道農曆，不會自動避開。每年記得手動關一次。
+  </p>
+</section>
+
+<hr />
+
+<!-- ══════════════ 7 ══════════════ -->
+<section id="routine">
+  <h2><span class="num">07</span>固定要做的事</h2>
+  <p class="sub">不做不會立刻壞，但是會慢慢爛掉</p>
+
+  <table class="tbl">
+    <tr><th>多久一次</th><th>做什麼</th><th>在哪</th></tr>
+    <tr><td>每天</td><td>看「洽談中」有沒有人在等——48 小時會自動取消</td><td>總覽</td></tr>
+    <tr><td>退房隔天</td><td>確認自動標完成了。沒有的話查尾款</td><td>訂單</td></tr>
+    <tr><td>每月</td><td>登錄固定支出、核對房務成本</td><td>財務</td></tr>
+    <tr><td>每月</td><td>新上架的商品把成本填掉</td><td>行程租車</td></tr>
+    <tr><td>每季</td><td>跑一次系統自我檢查</td><td>工具</td></tr>
+    <tr><td>每年</td><td>關農曆年、更新花火節時程、設年度淨利目標</td><td>工具</td></tr>
+    <tr><td>改大東西之前</td><td>自己備份一份（<code>npm run backup</code>）</td><td>電腦</td></tr>
+  </table>
+
+  <div class="box ok">
+    <span class="t">備份不用你操心</span>
+    <p>
+      每週日早上系統會自動備份到 R2，失敗會寄信給你。
+      <strong>手動備份只在你要動資料庫之前才需要。</strong>指令跟還原方式在營運手冊第四節。
+    </p>
+  </div>
+</section>
+
+<hr />
+
+<!-- ══════════════ 8 ══════════════ -->
+<section id="trouble">
+  <h2><span class="num">08</span>出事了怎麼辦</h2>
+  <p class="sub">照症狀查，不要一開始就猜</p>
+
+  <table class="tbl">
+    <tr><th>症狀</th><th>先查這個</th></tr>
+    <tr><td>改了東西，網站沒變</td><td>GitHub Actions 綠了沒。綠了就是瀏覽器快取，強制重整（Ctrl／Cmd + Shift + R）</td></tr>
+    <tr><td>後台某個按鈕按了沒反應</td><td>開瀏覽器主控台看有沒有 CSP 錯誤。十之八九是行內事件處理器又被擋掉了</td></tr>
+    <tr><td>客人說訂不到房</td><td>1. 開放範圍是不是被指定日期卡住　2. 那幾天是不是被關掉了</td></tr>
+    <tr><td>退房隔天沒自動完成</td><td>尾款有沒有登錄。不是系統壞了</td></tr>
+    <tr><td>客人沒收到信</td><td>訂單上有沒有 email。沒留 email 的系統會另外通知你打電話</td></tr>
+    <tr><td>報表數字怪怪的</td><td>先想跨月（第 5 節）。再想商品成本沒填</td></tr>
+    <tr><td>資料被改壞了</td><td>工具 → 檢查可修復的問題，<strong>先預覽再執行</strong>。更嚴重的話從 R2 還原，步驟在營運手冊第四節</td></tr>
+    <tr><td>整個站掛掉</td><td>Cloudflare 狀態頁。你的電腦關機不影響營運，排程跟訂房都在雲上跑</td></tr>
+  </table>
+
+  <div class="box danger">
+    <span class="t">一條紅線</span>
+    <p>
+      不要直接對正式資料庫下寫入指令。<strong>65 筆都是真的訂單，沒有復原鍵。</strong>
+      要改資料就走後台，或先備份、先預覽、再動手。
+    </p>
+  </div>
+</section>
+
+<hr />
+
+<!-- ══════════════ 9 ══════════════ -->
+<section id="traps">
+  <h2><span class="num">09</span>改東西之前先看</h2>
+  <p class="sub">這一節不列坑的清單，列的是三個動作</p>
+
+  <p>
+    這套系統有幾個「不會報錯、只會靜靜失效」的坑，踩過的都記在
+    <strong>營運手冊第八節</strong>——那裡是唯一的清單，這份不複製一次，
+    因為兩份清單一定會有一份先過期。
+  </p>
+
+  <div class="sec must">
+    <div class="rank">1</div>
+    <div class="body">
+      <h4>先去讀那份清單</h4>
+      <p>要改前端行為、要動資料表、要碰日期運算之前，先去看。每一條都是已經付過代價的。</p>
+    </div>
+  </div>
+  <div class="sec must">
+    <div class="rank">2</div>
+    <div class="body">
+      <h4>改完一定實際測一次，不要只看檔案內容</h4>
+      <p>
+        這套系統的失敗模式幾乎都是「設定看起來對、實際沒有生效」。
+        改了擋檔規則就真的連一次看狀態碼；改了按鈕就真的用手按一次。
+        <strong>檔案長得對，不代表它有在作用。</strong>
+      </p>
+    </div>
+  </div>
+  <div class="sec must">
+    <div class="rank">3</div>
+    <div class="body">
+      <h4>推之前看 <code>git diff</code></h4>
+      <p>
+        這個 repo 的換行符是混的，自動改檔的工具很容易把整段改爛或是整段沒改到，
+        而且兩種情況都不會報錯。看一眼 diff 就能擋掉。
+      </p>
+    </div>
+  </div>
+
+  <div class="box warn">
+    <span class="t">還有一件事：進了 git 就是公開</span>
+    <p>
+      Pages 會把<strong>所有被 git 追蹤的檔案</strong>送上網，包括文件、腳本、設定檔。
+      現在是用擋檔規則擋住的。所以新增檔案的時候要想一下：這個放進 repo，被人讀到會怎樣？
+    </p>
+  </div>
+</section>
+
+<hr />
+
+<!-- ══════════════ 10 ══════════════ -->
+<section id="todo">
+  <h2><span class="num">10</span>現在還沒做完的</h2>
+  <p class="sub">寫出來不是為了焦慮，是為了不要重複發現同一件事</p>
+
+  <h3>等你動手的</h3>
+  <table class="tbl">
+    <tr><td><strong>匯款帳號</strong></td><td>還沒填。只有你能填，不要給任何人代填</td></tr>
+    <tr><td><strong>17 項商品成本</strong></td><td>沒填完之前淨利是高估的</td></tr>
+    <tr><td>農曆年關房</td><td>每年手動</td></tr>
+  </table>
+
+  <h3>已知但還沒修的</h3>
+  <table class="tbl">
+    <tr><td>兩段死碼</td><td>探索頁與旅遊手冊的訂單號接力，被 CSP 擋掉，等於沒作用</td></tr>
+    <tr><td>退費階梯</td><td>同一組規則抄在三個頁面＋信件裡。改一次要改四個地方</td></tr>
+    <tr><td>LINE 通知</td><td>做一半</td></tr>
+    <tr><td>零測試</td><td>金流相關的四條路徑都沒有自動測試，每次改都靠人工驗</td></tr>
+    <tr><td>擋檔規則</td><td>現在是補丁。乾淨做法是加一個 build step 只輸出網頁檔，但要改 Cloudflare 後台設定</td></tr>
+    <tr><td>租車視窗</td><td>手機 375px 寬會溢出</td></tr>
+  </table>
+
+  <div class="box ok">
+    <span class="t">這些都不急</span>
+    <p>
+      上面沒有一條會讓訂房壞掉。列在這裡是因為<strong>「已知」比「沒發現」好管理</strong>——
+      哪天有空、或是哪天真的被咬到，至少知道去哪找。
+    </p>
+  </div>
+</section>
+
+<footer>
+  <p>
+    雫旅 Drop Inn · 使用手冊 ｜ 原始檔 <code>docs/雫旅使用手冊.html</code>，改完重新匯出 PDF。<br />
+    部署、備份、換電腦看 <code>docs/營運手冊.md</code>。要提需求看 <code>docs/怎麼提需求與審查.md</code>。
+  </p>
+</footer>
+
+</div>
+</body>
+</html>
